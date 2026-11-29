@@ -410,24 +410,67 @@ async function codeSvg(awb,type){const r=await fetch('/api/shipments/'+encodeURI
 async function printWaybill(awb){
  try{
    try{await api('/api/pos/records/'+encodeURIComponent(awb)+'/printed',{method:'POST',body:'{}'})}catch(_){}
-   const [doc,qr,bar]=await Promise.all([api('/api/shipments/'+encodeURIComponent(awb)+'/documents'),codeSvg(awb,'qr'),codeSvg(awb,'barcode')]);
+   const [doc,qr,bar]=await Promise.all([
+     api('/api/shipments/'+encodeURIComponent(awb)+'/documents'),
+     codeSvg(awb,'qr'),
+     codeSvg(awb,'barcode')
+   ]);
    const s=doc.shipment||shipments.find(x=>x.awb===awb)||{awb};
    const qrUrl='data:image/svg+xml;base64,'+btoa(unescape(encodeURIComponent(qr)));
    const barUrl='data:image/svg+xml;base64,'+btoa(unescape(encodeURIComponent(bar)));
-   const html='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>@page{size:52mm 74mm;margin:0}html,body{margin:0;width:52mm;height:74mm;overflow:hidden}body{font:8px Arial;color:#111}.r{width:52mm;height:74mm;padding:2mm;box-sizing:border-box;text-align:center;overflow:hidden}.logo{width:10mm;height:10mm;object-fit:contain}.awb{font:bold 12px monospace;margin:1mm 0}.qr{width:18mm;height:18mm}.bar{width:46mm;height:9mm;object-fit:contain}.line{border-top:1px dashed #555;margin:1mm 0}.row{display:flex;justify-content:space-between;gap:1mm;text-align:left;margin:.6mm 0}.row b{text-align:right}h2{font-size:10px;margin:.5mm}.small{font-size:6px}.no-print{margin:3mm} @media print{.no-print{display:none}}</style></head><body><div class="no-print"><button onclick="print()">PRINT</button></div><main class="r"><img class="logo" src="/ghazala-logo.png?v=2"><h2>GHAZALA TRANSPORT</h2><div class="awb">'+esc(awb)+'</div><img class="qr" src="'+qrUrl+'"><br><img class="bar" src="'+barUrl+'"><div class="line"></div><div class="row"><span>Sender</span><b>'+esc(s.sender_name||'')+'</b></div><div class="row"><span>Sender Mobile</span><b>'+esc(saudiPhone(s.sender_phone||''))+'</b></div><div class="row"><span>Recipient</span><b>'+esc(s.recipient||'')+'</b></div><div class="row"><span>Receiver Mobile</span><b>'+esc(saudiPhone(s.phone||''))+'</b></div><div class="row"><span>Route</span><b>'+esc(s.origin||'')+' → '+esc(s.destination||'')+'</b></div><div class="row"><span>Payment</span><b>'+esc(s.payment_status||'')+'</b></div><div class="line"></div><div class="small">Track shipment by scanning QR code</div></main><script>setTimeout(()=>window.print(),350)<\/script></body></html>';
+   const trackingUrl=s.tracking_url||doc.tracking_url||(location.origin+'/#track='+encodeURIComponent(awb));
+   const pieces=Number(s.pieces||1);
+   const packageType=s.package_type||'Parcel';
+   const description=s.package_description||'—';
+   const payment=[s.payment_method||'',s.payment_status||''].filter(Boolean).join(' · ');
+   const route=(s.origin||'')+' → '+(s.destination||'');
+   const createdAt=s.created_at||new Date().toISOString();
+
+   const html='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>'+
+   '@page{size:58mm auto;margin:0}html,body{margin:0;width:58mm;background:#fff;color:#111}body{font-family:Arial,"Noto Sans Arabic",sans-serif}.r{width:58mm;padding:2.2mm 2.5mm 3mm;box-sizing:border-box;text-align:center}.logo{width:17mm;height:17mm;object-fit:contain}.brand{font-weight:900;font-size:11px;margin:.5mm 0}.brand-ar{font-weight:700;font-size:9px}.rule{border-top:1px dashed #555;margin:1.8mm 0}.track-label{font-size:8px;font-weight:700}.awb{font:bold 14px monospace;letter-spacing:.4px;margin:1mm 0}.bar{width:50mm;height:11mm;object-fit:contain}.section{font-size:8px;text-align:left}.row{display:grid;grid-template-columns:20mm 1fr;gap:1mm;margin:1mm 0;align-items:start}.row span{font-weight:700}.row b{font-weight:700;text-align:right;word-break:break-word}.parcel{width:100%;border-collapse:collapse;font-size:7.5px;margin-top:1mm}.parcel th,.parcel td{border:1px solid #444;padding:1.2mm .8mm;text-align:center}.parcel th{font-weight:900}.qr{width:25mm;height:25mm;margin-top:1.5mm}.foot{font-size:7px;line-height:1.45}.no-print{margin:3mm}@media print{.no-print{display:none}}'+
+   '</style></head><body><div class="no-print"><button onclick="print()">PRINT</button></div><main class="r">'+
+   '<img class="logo" src="/ghazala-logo.png?v=2"><div class="brand">GHAZALA TRANSPORT</div><div class="brand-ar">غزالا ترانسبورت</div>'+
+   '<div class="rule"></div><div class="track-label">TRACKING / رقم الشحنة والتتبع</div><div class="awb">'+esc(awb)+'</div>'+
+   '<img class="bar" src="'+barUrl+'"><div class="rule"></div>'+
+   '<section class="section">'+
+   '<div class="row"><span>From / من</span><b>'+esc(s.origin||'')+'</b></div>'+
+   '<div class="row"><span>To / إلى</span><b>'+esc(s.destination||'')+'</b></div>'+
+   '<div class="row"><span>Date / التاريخ</span><b>'+esc(new Date(createdAt).toLocaleString('en-GB'))+'</b></div>'+
+   '<div class="row"><span>Pieces / الطرود</span><b>'+esc(pieces)+'</b></div>'+
+   '<div class="row"><span>Payment / الدفع</span><b>'+esc(payment||'—')+'</b></div>'+
+   '</section><div class="rule"></div><section class="section">'+
+   '<div class="row"><span>Sender / المرسل</span><b>'+esc(s.sender_name||'')+'</b></div>'+
+   '<div class="row"><span>Sender Mobile</span><b>'+esc(saudiPhone(s.sender_phone||''))+'</b></div>'+
+   '<div class="row"><span>Recipient / المستلم</span><b>'+esc(s.recipient||'')+'</b></div>'+
+   '<div class="row"><span>Receiver Mobile</span><b>'+esc(saudiPhone(s.phone||''))+'</b></div>'+
+   '</section><table class="parcel"><thead><tr><th>Qty / العدد</th><th>Shipment details / بيان الشحنة</th></tr></thead><tbody>'+
+   '<tr><td>'+esc(pieces)+'</td><td>'+esc(packageType)+'</td></tr>'+
+   '<tr><td colspan="2">'+esc(description)+'</td></tr>'+
+   '</tbody></table><div class="rule"></div><img class="qr" src="'+qrUrl+'"><div class="foot">Scan QR to track shipment<br>امسح QR لتتبع الشحنة</div>'+
+   '</main><script>setTimeout(()=>window.print(),350)<\/script></body></html>';
+
    const bridge=window.GhazalaPOSPrinter||window.AndroidPrinter||window.Android;
    if(bridge&&typeof bridge.printReceipt==='function'){
+     const d=new Date(createdAt);
      const receiptData={
-       awb:awb,
+       awb,
        sender:s.sender_name||'',
        senderMobile:saudiPhone(s.sender_phone||''),
        recipient:s.recipient||'',
        recipientMobile:saudiPhone(s.phone||''),
-       route:(s.origin||'')+' -> '+(s.destination||''),
-       payment:s.payment_status||'',
-       date:new Date().toLocaleDateString('en-GB'),
-       time:new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'}),
-       branch:userBranch(me)
+       origin:s.origin||'',
+       destination:s.destination||'',
+       route,
+       payment:payment||'—',
+       paymentMethod:s.payment_method||'',
+       paymentStatus:s.payment_status||'',
+       pieces,
+       packageType,
+       description,
+       date:d.toLocaleDateString('en-GB'),
+       time:d.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'}),
+       branch:userBranch(me),
+       trackingUrl
      };
      const nativeResult=String(await Promise.resolve(bridge.printReceipt(JSON.stringify(receiptData))));
      if(nativeResult!=='OK')throw new Error('SUNMI '+nativeResult);
@@ -435,7 +478,8 @@ async function printWaybill(awb){
      return;
    }
    if(bridge&&typeof bridge.printHtml==='function'){await Promise.resolve(bridge.printHtml(html,58));toast(t('sentPrinter'));return}
-   const frame=document.createElement('iframe');frame.className='print-frame';document.body.appendChild(frame);frame.onload=()=>{};frame.srcdoc=html;setTimeout(()=>{try{frame.contentWindow.focus();frame.contentWindow.print()}catch(_){window.open('/api/shipments/'+encodeURIComponent(awb)+'/waybill/pdf','_blank')}setTimeout(()=>frame.remove(),2500)},500);
+   const frame=document.createElement('iframe');frame.className='print-frame';document.body.appendChild(frame);frame.srcdoc=html;
+   setTimeout(()=>{try{frame.contentWindow.focus();frame.contentWindow.print()}catch(_){window.open('/api/shipments/'+encodeURIComponent(awb)+'/waybill/pdf','_blank')}setTimeout(()=>frame.remove(),2500)},500);
  }catch(err){toast(err.message)}
 }
 async function boot(){applyLanguage();try{await refresh();if(me&&canUsePos(me))render();else loginView()}catch(_){loginView()}}
