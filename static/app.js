@@ -1352,6 +1352,17 @@ function landingPage(){return `<div class="landing-shell"><div class="landing-wr
   </div>
 </section>
 
+<aside class="ghz-install-banner" id="ghzInstallBanner" hidden>
+  <button class="ghz-install-close" type="button" aria-label="Close">×</button>
+  <img src="/ghazala-logo.png?v=2" alt="Ghazala Transport">
+  <div class="ghz-install-copy"><b>Ghazala Transport App</b><span>Install the app for faster shipment access and tracking.</span></div>
+  <div class="ghz-install-actions">
+    <button class="btn accent" id="ghzPwaInstallBtn" type="button" hidden>Install App</button>
+    <a class="btn light" id="ghzApkDownloadBtn" href="/download/ghazala-transport.apk">Download Android APK</a>
+    <a class="ghz-app-page-link" href="/app">More options</a>
+  </div>
+</aside>
+
 <footer class="landing-footer">
   <span>© ${new Date().getFullYear()} غزالا ترانسبورت</span>
   <span>جدة · جازان · المملكة العربية السعودية</span>
@@ -1381,6 +1392,35 @@ function render(){
 }
 
 function bindLandingInteractions() {
+  // Smart install/download banner for public visitors.
+  const installBanner=document.querySelector('#ghzInstallBanner');
+  const apkBtn=document.querySelector('#ghzApkDownloadBtn');
+  const pwaBtn=document.querySelector('#ghzPwaInstallBtn');
+  const closeBtn=installBanner&&installBanner.querySelector('.ghz-install-close');
+  const ua=navigator.userAgent||'';
+  const isAndroid=/Android/i.test(ua);
+  const isIOS=/iPhone|iPad|iPod/i.test(ua);
+  const dismissedUntil=Number(localStorage.getItem('ghzInstallDismissedUntil')||0);
+  if(installBanner&&Date.now()>dismissedUntil){
+    installBanner.hidden=false;
+    if(isIOS&&apkBtn){apkBtn.textContent='Install on iPhone';apkBtn.href='/app'}
+    if(!isAndroid&&!isIOS&&apkBtn){apkBtn.textContent='Get the App';apkBtn.href='/app'}
+  }
+  if(closeBtn)closeBtn.onclick=()=>{
+    installBanner.hidden=true;
+    localStorage.setItem('ghzInstallDismissedUntil',String(Date.now()+7*24*60*60*1000));
+  };
+  window.__ghzInstallPrompt=window.__ghzInstallPrompt||null;
+  if(pwaBtn&&window.__ghzInstallPrompt)pwaBtn.hidden=false;
+  if(pwaBtn)pwaBtn.onclick=async()=>{
+    const prompt=window.__ghzInstallPrompt;
+    if(!prompt){window.location.href='/app';return}
+    prompt.prompt();
+    await prompt.userChoice;
+    window.__ghzInstallPrompt=null;
+    pwaBtn.hidden=true;
+  };
+
   // Bind all smooth scroll buttons and links
   document.querySelectorAll('a[href^="#"], [data-scroll]').forEach(btn => {
     btn.onclick = (e) => {
