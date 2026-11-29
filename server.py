@@ -6356,8 +6356,8 @@ class Handler(BaseHTTPRequestHandler):
                     WHERE s.awb=? AND pr.pos_user_id=?""",(awb,user["id"])).fetchone()
                 if not row:
                     return self.send_json({"error":"POS shipment record not found."},404)
-                if row["dispatched_at"] or transitions.canonical(row["status"]) not in ("created","received","at_origin"):
-                    return self.send_json({"error":"Dispatched shipment details cannot be edited from POS."},409)
+                if transitions.canonical(row["status"]) not in ("created","received","at_origin","dispatched"):
+                    return self.send_json({"error":"This shipment status cannot be edited from POS."},409)
 
                 allowed={
                     "sender_name","sender_phone","sender_id","recipient","phone","recipient_id",
