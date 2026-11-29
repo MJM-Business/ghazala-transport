@@ -299,14 +299,34 @@ public class MainActivity extends Activity {
 
 
     private Paint receiptPaint(float size, boolean bold, Paint.Align align) {
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
         p.setColor(Color.BLACK);
         p.setTextSize(size);
         p.setTextAlign(align);
         p.setTypeface(Typeface.create("sans-serif", bold ? Typeface.BOLD : Typeface.NORMAL));
+        p.setFakeBoldText(bold);
         p.setSubpixelText(true);
-        p.setDither(true);
+        p.setDither(false);
+        p.setHinting(Paint.HINTING_ON);
         return p;
+    }
+
+    private Bitmap thermalizeReceiptBitmap(Bitmap source) {
+        if (source == null) return null;
+        Bitmap out = Bitmap.createBitmap(source.getWidth(), source.getHeight(), Bitmap.Config.ARGB_8888);
+        for (int y = 0; y < source.getHeight(); y++) {
+            for (int x = 0; x < source.getWidth(); x++) {
+                int p = source.getPixel(x, y);
+                int a = Color.alpha(p);
+                int gray = Math.round(
+                        0.299f * Color.red(p) +
+                        0.587f * Color.green(p) +
+                        0.114f * Color.blue(p));
+                // Aggressive threshold makes Arabic strokes solid and readable on thermal paper.
+                out.setPixel(x, y, (a > 16 && gray < 218) ? Color.BLACK : Color.WHITE);
+            }
+        }
+        return out;
     }
 
     private void drawReceiptLine(Canvas canvas, float y) {
@@ -319,8 +339,8 @@ public class MainActivity extends Activity {
     private void drawReceiptRow(Canvas canvas, String value, String label, float y) {
         String v = value == null ? "" : value.trim();
         if (v.isEmpty() || "-".equals(v) || "—".equals(v)) return;
-        Paint valuePaint = receiptPaint(24f, true, Paint.Align.LEFT);
-        Paint labelPaint = receiptPaint(23f, true, Paint.Align.RIGHT);
+        Paint valuePaint = receiptPaint(27f, true, Paint.Align.LEFT);
+        Paint labelPaint = receiptPaint(26f, true, Paint.Align.RIGHT);
         canvas.drawText(v, 18, y, valuePaint);
         canvas.drawText(label, 366, y, labelPaint);
     }
@@ -340,13 +360,13 @@ public class MainActivity extends Activity {
             canvas.drawBitmap(scaled, width - lw - 18, 8, null);
         }
 
-        Paint brand = receiptPaint(29f, true, Paint.Align.CENTER);
+        Paint brand = receiptPaint(33f, true, Paint.Align.CENTER);
         canvas.drawText("غزالا ترانسبورت", width / 2f - 28, 47, brand);
 
-        Paint sub = receiptPaint(22f, true, Paint.Align.CENTER);
+        Paint sub = receiptPaint(25f, true, Paint.Align.CENTER);
         canvas.drawText("رقم الشحنة والتتبع", width / 2f, 92, sub);
 
-        Paint awbPaint = receiptPaint(31f, true, Paint.Align.CENTER);
+        Paint awbPaint = receiptPaint(34f, true, Paint.Align.CENTER);
         canvas.drawText(awb, width / 2f, 132, awbPaint);
 
         drawReceiptLine(canvas, 165);
@@ -388,25 +408,25 @@ public class MainActivity extends Activity {
         }
 
         boolean hasParcel = !packageType.isEmpty() || !description.isEmpty();
-        int height = 34 + rows * 34 + 24 + (hasParcel ? 150 : 0);
+        int height = 38 + rows * 40 + 28 + (hasParcel ? 168 : 0);
         Bitmap out = Bitmap.createBitmap(384, Math.max(height, 260), Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(out);
         canvas.drawColor(Color.WHITE);
 
-        float y = 28;
+        float y = 32;
         for (String[] row : summary) {
             String v = row[0] == null ? "" : row[0].trim();
             if (v.isEmpty() || "-".equals(v) || "—".equals(v)) continue;
             drawReceiptRow(canvas, v, row[1], y);
-            y += 34;
+            y += 40;
             if ("التاريخ:".equals(row[1]) || "جوال المستلم:".equals(row[1])) {
                 drawReceiptLine(canvas, y - 12);
-                y += 14;
+                y += 16;
             }
         }
 
         if (hasParcel) {
-            Paint title = receiptPaint(24f, true, Paint.Align.CENTER);
+            Paint title = receiptPaint(27f, true, Paint.Align.CENTER);
             canvas.drawText("تفاصيل الشحنة", 192, y + 8, title);
             y += 24;
 
@@ -421,15 +441,15 @@ public class MainActivity extends Activity {
             canvas.drawLine(left, top + 36, right, top + 36, border);
             canvas.drawLine(left, top + 72, right, top + 72, border);
 
-            Paint hdr = receiptPaint(21f, true, Paint.Align.CENTER);
+            Paint hdr = receiptPaint(23f, true, Paint.Align.CENTER);
             canvas.drawText("العدد", 53, top + 25, hdr);
             canvas.drawText("البيان / نوع الطرد", 226, top + 25, hdr);
 
-            Paint valCenter = receiptPaint(22f, true, Paint.Align.CENTER);
+            Paint valCenter = receiptPaint(24f, true, Paint.Align.CENTER);
             canvas.drawText(pieces, 53, top + 61, valCenter);
             canvas.drawText(packageType.isEmpty() ? "طرد" : packageType, 226, top + 61, valCenter);
 
-            Paint desc = receiptPaint(20f, true, Paint.Align.CENTER);
+            Paint desc = receiptPaint(22f, true, Paint.Align.CENTER);
             canvas.drawText(description.isEmpty() ? "-" : description, 192, top + 97, desc);
         }
 
@@ -459,20 +479,20 @@ public class MainActivity extends Activity {
             invokeSunmi("setAlignment", 1, null);
 
             // Render Arabic text through Android Canvas instead of the printer's weak built-in font.
-            Bitmap header = renderReceiptHeaderBitmap(awb);
+            Bitmap header = thermalizeReceiptBitmap(renderReceiptHeaderBitmap(awb));
             invokeSunmi("printBitmap", header, null);
 
             invokeSunmi("setAlignment", 1, null);
             invokeSunmi("printBarCode", awb, 8, 82, 2, 0, null);
             invokeSunmi("lineWrap", 1, null);
 
-            Bitmap details = renderReceiptDetailsBitmap(data);
+            Bitmap details = thermalizeReceiptBitmap(renderReceiptDetailsBitmap(data));
             invokeSunmi("printBitmap", details, null);
 
             invokeSunmi("setAlignment", 1, null);
             invokeSunmi("printQRCode", trackingUrl.isEmpty() ? awb : trackingUrl, 5, 1, null);
 
-            Bitmap footer = renderReceiptFooterBitmap();
+            Bitmap footer = thermalizeReceiptBitmap(renderReceiptFooterBitmap());
             invokeSunmi("printBitmap", footer, null);
             invokeSunmi("lineWrap", 1, null);
 
