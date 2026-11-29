@@ -206,7 +206,7 @@ public class MainActivity extends Activity {
 
             // Thermal printers turn the dark brand background into a solid block.
             // Build a light edge/outline version instead so the Ghazala artwork stays readable.
-            int targetWidth = 210;
+            int targetWidth = 132;
             int targetHeight = Math.max(1, Math.round(original.getHeight() * (targetWidth / (float) original.getWidth())));
             Bitmap scaled = Bitmap.createScaledBitmap(original, targetWidth, targetHeight, true);
             Bitmap thermal = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888);
@@ -272,8 +272,12 @@ public class MainActivity extends Activity {
             String destination = data.optString("destination", "");
             String payment = data.optString("payment", "");
             String pieces = String.valueOf(data.optInt("pieces", 1));
+            String weight = data.optDouble("weight", 0) > 0
+                    ? String.valueOf(data.optDouble("weight", 0)).replaceAll("\\.0$", "") + " kg"
+                    : "-";
             String packageType = data.optString("packageType", "Parcel");
             String description = data.optString("description", "");
+            String routeCode = data.optString("routeCode", "");
             String date = data.optString("date", "");
             String time = data.optString("time", "");
             String trackingUrl = data.optString("trackingUrl", awb);
@@ -281,78 +285,80 @@ public class MainActivity extends Activity {
             invokeSunmi("printerInit", new Object[]{null});
             invokeSunmi("setAlignment", 1, null);
 
-            // Official Ghazala logo in a thermal-safe monochrome form.
+            // Compact official header, matching the supplied reference receipt.
             Bitmap logo = loadOfficialLogo();
             if (logo != null) {
                 try {
                     invokeSunmi("printBitmap", logo, null);
                     invokeSunmi("lineWrap", 1, null);
-                } catch (Exception ignored) {
-                    // Keep receipt printable even if this printer firmware lacks bitmap support.
-                }
+                } catch (Exception ignored) {}
             }
-
-            invokeSunmi("setFontSize", 29.0f, null);
-            invokeSunmi("printText", "GHAZALA TRANSPORT\n", null);
-            invokeSunmi("setFontSize", 22.0f, null);
+            invokeSunmi("setFontSize", 27.0f, null);
             invokeSunmi("printText", "غزالا ترانسبورت\n", null);
-            invokeSunmi("setFontSize", 16.0f, null);
+            invokeSunmi("setFontSize", 17.0f, null);
+            invokeSunmi("printText", "GHAZALA TRANSPORT\n", null);
+            invokeSunmi("setFontSize", 15.0f, null);
             invokeSunmi("printText", "--------------------------------\n", null);
 
-            // Tracking number first, like the supplied reference receipt.
+            // Reference structure: heading, large tracking code, then centered barcode.
             invokeSunmi("setFontSize", 18.0f, null);
-            invokeSunmi("printText", "TRACKING / رقم الشحنة والتتبع\n", null);
-            invokeSunmi("setFontSize", 30.0f, null);
+            invokeSunmi("printText", "رقم الشحنة والتتبع / TRACKING\n", null);
+            invokeSunmi("setFontSize", 29.0f, null);
             invokeSunmi("printText", awb + "\n", null);
             invokeSunmi("lineWrap", 1, null);
-
             invokeSunmi("setAlignment", 1, null);
-            invokeSunmi("printBarCode", awb, 8, 115, 2, 0, null);
+            invokeSunmi("printBarCode", awb, 8, 120, 2, 0, null);
             invokeSunmi("lineWrap", 2, null);
-            invokeSunmi("setFontSize", 16.0f, null);
+            invokeSunmi("setFontSize", 15.0f, null);
             invokeSunmi("printText", "--------------------------------\n", null);
 
-            // Route and shipment details.
+            // Details use value on the left and label on the right, like the reference.
             invokeSunmi("setAlignment", 0, null);
-            invokeSunmi("setFontSize", 20.0f, null);
-            printColumns("From / من", origin);
-            printColumns("To / إلى", destination);
-            printColumns("Date / التاريخ", date);
-            printColumns("Time / الوقت", time);
-            printColumns("Pieces / الطرود", pieces);
-            printColumns("Payment / الدفع", payment);
+            invokeSunmi("setFontSize", 19.0f, null);
+            printColumns(origin, "From / من فرع");
+            printColumns(destination, "To / إلى فرع");
+            if (!routeCode.isEmpty()) printColumns(routeCode, "Route / الترميز");
+            printColumns(pieces, "Pieces / عدد الطرود");
+            printColumns(weight, "Weight / الوزن");
+            printColumns(date + " " + time, "Date / التاريخ");
+            if (!payment.isEmpty() && !"-".equals(payment)) printColumns(payment, "Payment / الدفع");
+            invokeSunmi("setFontSize", 15.0f, null);
             invokeSunmi("printText", "--------------------------------\n", null);
 
-            // Sender / receiver block.
-            printColumns("Sender / المرسل", sender);
-            printColumns("Sender Mobile", senderMobile);
-            printColumns("Recipient / المستلم", recipient);
-            printColumns("Receiver Mobile", recipientMobile);
+            // Sender and receiver block.
+            invokeSunmi("setFontSize", 19.0f, null);
+            printColumns(sender, "Sender / المرسل");
+            printColumns(senderMobile, "Sender Mobile / جوال المرسل");
+            printColumns(recipient, "Recipient / المستلم");
+            printColumns(recipientMobile, "Receiver Mobile / جوال المستلم");
+            invokeSunmi("setFontSize", 15.0f, null);
             invokeSunmi("printText", "--------------------------------\n", null);
 
-            // Parcel detail table-like block.
+            // Thermal-safe table inspired by the bordered parcel table in the reference.
             invokeSunmi("setAlignment", 1, null);
-            invokeSunmi("setFontSize", 19.0f, null);
-            invokeSunmi("printText", "SHIPMENT DETAILS / تفاصيل الشحنة\n", null);
-            invokeSunmi("setAlignment", 0, null);
-            invokeSunmi("setFontSize", 19.0f, null);
-            printColumns("Qty / العدد", pieces);
-            printColumns("Type / النوع", packageType);
             invokeSunmi("setFontSize", 18.0f, null);
-            invokeSunmi("printText", "Description / البيان:\n", null);
-            invokeSunmi("setFontSize", 20.0f, null);
-            invokeSunmi("printText", (description.isEmpty() ? "-" : description) + "\n", null);
-            invokeSunmi("setFontSize", 16.0f, null);
-            invokeSunmi("printText", "--------------------------------\n", null);
+            invokeSunmi("printText", "+------------------------------+\n", null);
+            invokeSunmi("printText", "| Shipment Details / بيان الشحنة |\n", null);
+            invokeSunmi("printText", "+------------------------------+\n", null);
+            invokeSunmi("setAlignment", 0, null);
+            invokeSunmi("setFontSize", 18.0f, null);
+            printColumns(pieces, "Qty / العدد");
+            printColumns(packageType, "Type / النوع");
+            invokeSunmi("setFontSize", 17.0f, null);
+            printColumns(description.isEmpty() ? "-" : description, "Details / البيان");
+            invokeSunmi("setAlignment", 1, null);
+            invokeSunmi("setFontSize", 18.0f, null);
+            invokeSunmi("printText", "+------------------------------+\n", null);
+            invokeSunmi("lineWrap", 1, null);
 
-            // Large tracking QR at the bottom, matching the reference structure.
+            // Large QR at the bottom, same placement as the supplied sample.
             invokeSunmi("setAlignment", 1, null);
             invokeSunmi("printQRCode", trackingUrl.isEmpty() ? awb : trackingUrl, 8, 1, null);
             invokeSunmi("lineWrap", 1, null);
-            invokeSunmi("setFontSize", 17.0f, null);
-            invokeSunmi("printText", "Scan QR to track shipment\n", null);
             invokeSunmi("setFontSize", 16.0f, null);
-            invokeSunmi("printText", "امسح QR لتتبع الشحنة\n", null);
+            invokeSunmi("printText", "امسح QR لتتبع الشحنة مباشرة\n", null);
+            invokeSunmi("setFontSize", 15.0f, null);
+            invokeSunmi("printText", "Scan QR to track shipment\n", null);
             invokeSunmi("lineWrap", 3, null);
 
             return "OK";
