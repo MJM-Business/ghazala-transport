@@ -206,7 +206,7 @@ public class MainActivity extends Activity {
 
             // Thermal printers turn the dark brand background into a solid block.
             // Build a light edge/outline version instead so the Ghazala artwork stays readable.
-            int targetWidth = 132;
+            int targetWidth = 108;
             int targetHeight = Math.max(1, Math.round(original.getHeight() * (targetWidth / (float) original.getWidth())));
             Bitmap scaled = Bitmap.createScaledBitmap(original, targetWidth, targetHeight, true);
             Bitmap thermal = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888);
@@ -258,26 +258,38 @@ public class MainActivity extends Activity {
                 null);
     }
 
+    private void printIfPresent(String value, String label) throws Exception {
+        String v = value == null ? "" : value.trim();
+        if (!v.isEmpty() && !"-".equals(v) && !"—".equals(v)) {
+            printColumns(v, label);
+        }
+    }
+
+    private String trimReceiptText(String value, int max) {
+        String v = value == null ? "" : value.trim().replaceAll("\\s+", " ");
+        if (v.length() <= max) return v;
+        return v.substring(0, Math.max(0, max - 1)) + "…";
+    }
+
     private String printSunmiReceipt(String json) {
         try {
             if (sunmiPrinterService == null) return "PRINTER_NOT_READY";
 
             JSONObject data = new JSONObject(json);
             String awb = data.optString("awb", "");
-            String sender = data.optString("sender", "");
+            String sender = trimReceiptText(data.optString("sender", ""), 24);
             String senderMobile = data.optString("senderMobile", "");
-            String recipient = data.optString("recipient", "");
+            String recipient = trimReceiptText(data.optString("recipient", ""), 24);
             String recipientMobile = data.optString("recipientMobile", "");
-            String origin = data.optString("origin", "");
-            String destination = data.optString("destination", "");
-            String payment = data.optString("payment", "");
+            String origin = trimReceiptText(data.optString("origin", ""), 18);
+            String destination = trimReceiptText(data.optString("destination", ""), 18);
+            String payment = trimReceiptText(data.optString("payment", ""), 24);
             String pieces = String.valueOf(data.optInt("pieces", 1));
-            String weight = data.optDouble("weight", 0) > 0
-                    ? String.valueOf(data.optDouble("weight", 0)).replaceAll("\\.0$", "") + " kg"
-                    : "-";
-            String packageType = data.optString("packageType", "Parcel");
-            String description = data.optString("description", "");
-            String routeCode = data.optString("routeCode", "");
+            double weightValue = data.optDouble("weight", 0);
+            String weight = weightValue > 0 ? String.valueOf(weightValue).replaceAll("\\.0$", "") + " kg" : "";
+            String packageType = trimReceiptText(data.optString("packageType", "Parcel"), 22);
+            String description = trimReceiptText(data.optString("description", ""), 42);
+            String routeCode = trimReceiptText(data.optString("routeCode", ""), 18);
             String date = data.optString("date", "");
             String time = data.optString("time", "");
             String trackingUrl = data.optString("trackingUrl", awb);
@@ -285,81 +297,77 @@ public class MainActivity extends Activity {
             invokeSunmi("printerInit", new Object[]{null});
             invokeSunmi("setAlignment", 1, null);
 
-            // Compact official header, matching the supplied reference receipt.
+            // Compact official header.
             Bitmap logo = loadOfficialLogo();
             if (logo != null) {
                 try {
                     invokeSunmi("printBitmap", logo, null);
-                    invokeSunmi("lineWrap", 1, null);
                 } catch (Exception ignored) {}
             }
-            invokeSunmi("setFontSize", 27.0f, null);
+            invokeSunmi("setFontSize", 24.0f, null);
             invokeSunmi("printText", "غزالا ترانسبورت\n", null);
-            invokeSunmi("setFontSize", 17.0f, null);
-            invokeSunmi("printText", "GHAZALA TRANSPORT\n", null);
-            invokeSunmi("setFontSize", 15.0f, null);
-            invokeSunmi("printText", "--------------------------------\n", null);
-
-            // Reference structure: heading, large tracking code, then centered barcode.
-            invokeSunmi("setFontSize", 18.0f, null);
-            invokeSunmi("printText", "رقم الشحنة والتتبع / TRACKING\n", null);
-            invokeSunmi("setFontSize", 29.0f, null);
-            invokeSunmi("printText", awb + "\n", null);
-            invokeSunmi("lineWrap", 1, null);
-            invokeSunmi("setAlignment", 1, null);
-            invokeSunmi("printBarCode", awb, 8, 120, 2, 0, null);
-            invokeSunmi("lineWrap", 2, null);
-            invokeSunmi("setFontSize", 15.0f, null);
-            invokeSunmi("printText", "--------------------------------\n", null);
-
-            // Details use value on the left and label on the right, like the reference.
-            invokeSunmi("setAlignment", 0, null);
-            invokeSunmi("setFontSize", 19.0f, null);
-            printColumns(origin, "From / من فرع");
-            printColumns(destination, "To / إلى فرع");
-            if (!routeCode.isEmpty()) printColumns(routeCode, "Route / الترميز");
-            printColumns(pieces, "Pieces / عدد الطرود");
-            printColumns(weight, "Weight / الوزن");
-            printColumns(date + " " + time, "Date / التاريخ");
-            if (!payment.isEmpty() && !"-".equals(payment)) printColumns(payment, "Payment / الدفع");
-            invokeSunmi("setFontSize", 15.0f, null);
-            invokeSunmi("printText", "--------------------------------\n", null);
-
-            // Sender and receiver block.
-            invokeSunmi("setFontSize", 19.0f, null);
-            printColumns(sender, "Sender / المرسل");
-            printColumns(senderMobile, "Sender Mobile / جوال المرسل");
-            printColumns(recipient, "Recipient / المستلم");
-            printColumns(recipientMobile, "Receiver Mobile / جوال المستلم");
-            invokeSunmi("setFontSize", 15.0f, null);
-            invokeSunmi("printText", "--------------------------------\n", null);
-
-            // Thermal-safe table inspired by the bordered parcel table in the reference.
-            invokeSunmi("setAlignment", 1, null);
-            invokeSunmi("setFontSize", 18.0f, null);
-            invokeSunmi("printText", "+------------------------------+\n", null);
-            invokeSunmi("printText", "| Shipment Details / بيان الشحنة |\n", null);
-            invokeSunmi("printText", "+------------------------------+\n", null);
-            invokeSunmi("setAlignment", 0, null);
-            invokeSunmi("setFontSize", 18.0f, null);
-            printColumns(pieces, "Qty / العدد");
-            printColumns(packageType, "Type / النوع");
-            invokeSunmi("setFontSize", 17.0f, null);
-            printColumns(description.isEmpty() ? "-" : description, "Details / البيان");
-            invokeSunmi("setAlignment", 1, null);
-            invokeSunmi("setFontSize", 18.0f, null);
-            invokeSunmi("printText", "+------------------------------+\n", null);
-            invokeSunmi("lineWrap", 1, null);
-
-            // Large QR at the bottom, same placement as the supplied sample.
-            invokeSunmi("setAlignment", 1, null);
-            invokeSunmi("printQRCode", trackingUrl.isEmpty() ? awb : trackingUrl, 8, 1, null);
-            invokeSunmi("lineWrap", 1, null);
             invokeSunmi("setFontSize", 16.0f, null);
-            invokeSunmi("printText", "امسح QR لتتبع الشحنة مباشرة\n", null);
+            invokeSunmi("printText", "GHAZALA TRANSPORT\n", null);
+            invokeSunmi("setFontSize", 13.0f, null);
+            invokeSunmi("printText", "--------------------------------\n", null);
+
+            // Prominent tracking code + compact barcode.
+            invokeSunmi("setFontSize", 17.0f, null);
+            invokeSunmi("printText", "رقم الشحنة والتتبع / TRACKING\n", null);
+            invokeSunmi("setFontSize", 27.0f, null);
+            invokeSunmi("printText", awb + "\n", null);
+            invokeSunmi("setAlignment", 1, null);
+            invokeSunmi("printBarCode", awb, 8, 88, 2, 0, null);
+            invokeSunmi("lineWrap", 1, null);
+            invokeSunmi("setFontSize", 13.0f, null);
+            invokeSunmi("printText", "--------------------------------\n", null);
+
+            // Dynamic detail block: only print fields that actually have values.
+            invokeSunmi("setAlignment", 0, null);
+            invokeSunmi("setFontSize", 21.0f, null);
+            printIfPresent(origin, "From / من فرع");
+            printIfPresent(destination, "To / إلى فرع");
+            printIfPresent(routeCode, "Route / الترميز");
+            printIfPresent(pieces, "Pieces / عدد الطرود");
+            printIfPresent(weight, "Weight / الوزن");
+            printIfPresent((date + " " + time).trim(), "Date / التاريخ");
+            printIfPresent(payment, "Payment / الدفع");
+
+            invokeSunmi("setFontSize", 13.0f, null);
+            invokeSunmi("printText", "--------------------------------\n", null);
+
+            // Sender / receiver with larger, darker-looking thermal text.
+            invokeSunmi("setFontSize", 21.0f, null);
+            printIfPresent(sender, "Sender / المرسل");
+            printIfPresent(senderMobile, "Sender Mobile");
+            printIfPresent(recipient, "Recipient / المستلم");
+            printIfPresent(recipientMobile, "Receiver Mobile");
+
+            // Shipment detail section only when useful.
+            boolean hasParcelDetails = !packageType.isEmpty() || !description.isEmpty();
+            if (hasParcelDetails) {
+                invokeSunmi("setFontSize", 13.0f, null);
+                invokeSunmi("printText", "--------------------------------\n", null);
+                invokeSunmi("setAlignment", 1, null);
+                invokeSunmi("setFontSize", 18.0f, null);
+                invokeSunmi("printText", "SHIPMENT DETAILS / تفاصيل الشحنة\n", null);
+                invokeSunmi("setAlignment", 0, null);
+                invokeSunmi("setFontSize", 20.0f, null);
+                printIfPresent(pieces, "Qty / العدد");
+                printIfPresent(packageType, "Type / النوع");
+                printIfPresent(description, "Details / البيان");
+            }
+
+            // QR sized for scanning without making the receipt excessively long.
+            invokeSunmi("setAlignment", 1, null);
+            invokeSunmi("setFontSize", 13.0f, null);
+            invokeSunmi("printText", "--------------------------------\n", null);
+            invokeSunmi("printQRCode", trackingUrl.isEmpty() ? awb : trackingUrl, 6, 1, null);
             invokeSunmi("setFontSize", 15.0f, null);
+            invokeSunmi("printText", "امسح QR لتتبع الشحنة\n", null);
+            invokeSunmi("setFontSize", 13.0f, null);
             invokeSunmi("printText", "Scan QR to track shipment\n", null);
-            invokeSunmi("lineWrap", 3, null);
+            invokeSunmi("lineWrap", 1, null);
 
             return "OK";
         } catch (Exception ex) {
