@@ -10,8 +10,8 @@ android {
         applicationId 'com.ghazalatransport.pos'
         minSdk 23
         targetSdk 34
-        versionCode 28
-        versionName '0.28.0-bold-logo-footer-receipt'
+        versionCode 29
+        versionName '0.29.0-reference-logo-bold-arabic'
     }
 
     buildTypes {
@@ -125,4 +125,17 @@ tasks.register('generateGhazalaLauncherMipmaps') {
 
 tasks.named('preBuild').configure {
     dependsOn tasks.named('generateGhazalaLauncherMipmaps')
+}
+
+
+tasks.register('writeReceiptReferenceLogo') {
+    doLast {
+        def outFile = file('src/main/assets/ghazala-receipt-logo.png')
+        outFile.parentFile.mkdirs()
+        outFile.bytes = java.util.Base64.decoder.decode('iVBORw0KGgoAAAANSUhEUgAAALQAAACaAQAAAAAoEF/ZAAAEIElEQVR42q2Wz2okVRTGf7eqSLcSpksRzCLYxWzcRndu7GbwMQQbfIFxF2EwNSFgFoLzBBrwBVy4cCFYTYJxIUweQJxKz4BZ6W0RpxKq73FR/27duu3KWnV/nPrq3O9855yLuM+liIgOcJ9bAIY4iR9PbrbE3/nxWLbEk8bAIM+CAyVaiRu9iUDWQ54QSH38Gfj4pYSZRwdCyH08t6C9+UPhwwsofbgGs4VHUg+eA9mWc135ebznJYGHW/B4yCNo0NEAN4xRk2F8yZ/IwpdPKQXDOq5jBE8dr7b4MEPBkEcClPHw3FUcA3wMkQdf+nUzAJNhv9w1P4K21gD87Oj/e6MxwHTAc43DU1ZOS1w8B67VuGvIoCkGUgWrXvwU/qrzyJhb501rfeGsp3MV1elf568nZZPJHvbcWDvGCFp1mydSFn5n2T+w8B1iL09k4ZGFh+rMrmSXvwFmupMwsrokE4D4bcdXCpUDo+w6teoOoYikMMuZibbwkYhIzgKmPXxSTStgOpyro/65gPpkaR8X6xyHSS8+AZA54eG8h1cF+5Z9X78ET8m1dS5TpS9mL5Rlz4d7lRg3+06/1B5Mcy6sviiZtc3R74t56/y4F9/NW9v/perGg+XntpGAYm7x5KrlyWwfnrkt3Bw3bMKfKpG2XpqJjHIRka8JLRxmJszMRMw9Rh2/NNsDikqowK6rKcCw6L5bciQmzMqJmGgkHX+pRCp+mYi1f8t73CagDkD3/BDbq6vDi4U7zoKmresBcBvYuG4rUkhq4ao1m+7xrKylY8dftC2V9eLH7vWhxp+0f9QO3nl+bPNI0vnNxk3rKT6z8XK4Y4LGPKMMKJjZczgXMTDKDMBRp/9Z1W+21tv2aWDJNsCPh+9F9U1FCbCZaDu+HG/hibG3QIsXyWC7VPFZJfyxNSwDuP1mS/6P2sGZ2PeEYmp3VtMnIlI8X66lPFw/7/ZhpZv58Qiyh3mfP4aU1ROfP3ezZt718Rg/rn33mWZdLkI3H5ek4knbldfnycJrPdp5b5mPpH9eOS8+FZGluPzz05e9ZmzyjEhdy0QAp+++Anxg48P7T7VG/9NvPnyTXFWzNruxtyo6/PzaTDLK6bnooy7/K1OZvOzLGrRLUPfnzPkKymJ2XNS3jgY/2QfgxJ7Qtd+S4odK5p+6F4LxCwAZr0unLwys3zIxc3jcNUJQAJKUybP321lS84/yXKpdYH07qMys06zbnbU+EOqFCp9toumjDp8DF2M4iTFJN1eCg7qTxqT2NAh29+fxOFqoeJxE8/v/ex0jUOEf/7yzt7u62ZTO3NCrgl//vgv7PJd7YsLHxfcff+Hyv2Dz4JP7sePzS36ZxwevrcIvHT+r76LdnMiTZ/CSj36LXD+/+dXNq+HpGx868QlKkUSv9777L/et8LfoTT+gAAAAAElFTkSuQmCC')
+    }
+}
+
+tasks.named('preBuild').configure {
+    dependsOn tasks.named('writeReceiptReferenceLogo')
 }
