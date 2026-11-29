@@ -8603,3 +8603,15 @@ body.guest .ghz-flow-stage[data-flow-active="5"] .ghz-flow-check{opacity:1;trans
 @media(max-width:920px){body.guest .ghz-flow{grid-template-columns:1fr;padding:24px}.ghz-flow-stage{min-height:430px}}
 @media(max-width:600px){body.guest .ghz-flow{margin-top:34px;padding:18px;border-radius:20px}.ghz-flow-copy h2{font-size:27px}.ghz-flow-tabs{grid-template-columns:1fr!important}.ghz-flow-stage{min-height:390px!important}.ghz-flow-hub{width:74px;height:76px}.hub-origin{left:5%!important}.hub-destination{right:5%!important}.ghz-flow-truck{width:104px}.truck-body{width:67px!important}.ghz-flow-status{padding:18px 19px}}
 @media(prefers-reduced-motion:reduce){body.guest .ghz-flow *{animation:none!important;transition:none!important}}
+
+
+/* Public app install/download banner */
+body.guest .ghz-install-banner{position:fixed;left:50%;bottom:18px;z-index:9999;transform:translateX(-50%);width:min(920px,calc(100vw - 28px));display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;padding:14px 16px;border:1px solid #303030;border-radius:18px;background:#151515f2;color:#fff;box-shadow:0 20px 60px #0008;backdrop-filter:blur(16px)}
+body.guest .ghz-install-banner[hidden]{display:none!important}
+body.guest .ghz-install-banner>img{width:48px;height:48px;object-fit:contain;border-radius:50%;background:#fff}
+body.guest .ghz-install-copy{display:grid;gap:4px;min-width:0}.ghz-install-copy b{font-size:14px}.ghz-install-copy span{font-size:11px;color:#b7b7b7;white-space:normal}
+body.guest .ghz-install-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+body.guest .ghz-install-actions .btn{padding:10px 13px;font-size:10px;white-space:nowrap}
+body.guest .ghz-app-page-link{color:#f18a36;font-size:10px;font-weight:700;text-decoration:none;white-space:nowrap}
+body.guest .ghz-install-close{position:absolute;top:-10px;right:-8px;width:28px;height:28px;border-radius:50%;border:1px solid #444;background:#202020;color:#fff;font-size:18px;line-height:1;cursor:pointer}
+@media(max-width:720px){body.guest .ghz-install-banner{grid-template-columns:auto 1fr;bottom:10px;padding:12px;border-radius:16px}.ghz-install-actions{grid-column:1/-1;justify-content:stretch!important}.ghz-install-actions .btn{flex:1}.ghz-app-page-link{width:100%;text-align:center;padding:4px}}
