@@ -324,7 +324,7 @@ public class MainActivity extends Activity {
                         0.587f * Color.green(p) +
                         0.114f * Color.blue(p));
                 // Aggressive threshold makes Arabic strokes solid and readable on thermal paper.
-                out.setPixel(x, y, (a > 16 && gray < 188) ? Color.BLACK : Color.WHITE);
+                out.setPixel(x, y, (a > 16 && gray < 145) ? Color.BLACK : Color.WHITE);
             }
         }
         return out;
@@ -349,8 +349,8 @@ public class MainActivity extends Activity {
     private void drawReceiptRow(Canvas canvas, String value, String label, float y) {
         String v = value == null ? "" : value.trim();
         if (v.isEmpty() || "-".equals(v) || "—".equals(v)) return;
-        Paint valuePaint = receiptPaint(27f, true, Paint.Align.LEFT);
-        Paint labelPaint = receiptPaint(26f, true, Paint.Align.RIGHT);
+        Paint valuePaint = receiptPaint(27f, false, Paint.Align.LEFT);
+        Paint labelPaint = receiptPaint(26f, false, Paint.Align.RIGHT);
         canvas.drawText(v, 18, y, valuePaint);
         canvas.drawText(label, 366, y, labelPaint);
     }
@@ -373,12 +373,12 @@ public class MainActivity extends Activity {
         Paint brand = receiptPaint(31f, true, Paint.Align.CENTER);
         canvas.drawText("غزالا ترانسبورت", 166, 48, brand);
 
-        Paint subLine = receiptPaint(20f, true, Paint.Align.CENTER);
+        Paint subLine = receiptPaint(20f, false, Paint.Align.CENTER);
         canvas.drawText("لنقل واستلام الشحنات", 166, 78, subLine);
 
         drawReceiptLine(canvas, 96);
 
-        Paint track = receiptPaint(25f, true, Paint.Align.CENTER);
+        Paint track = receiptPaint(25f, false, Paint.Align.CENTER);
         canvas.drawText("رقم الشحنة والتتبع", width / 2f, 130, track);
 
         Paint awbPaint = receiptPaint(35f, true, Paint.Align.CENTER);
@@ -439,8 +439,8 @@ public class MainActivity extends Activity {
                 y += 16;
             }
 
-            Paint valuePaint = receiptPaint(23f, true, Paint.Align.LEFT);
-            Paint labelPaint = receiptPaint(23f, true, Paint.Align.RIGHT);
+            Paint valuePaint = receiptPaint(23f, false, Paint.Align.LEFT);
+            Paint labelPaint = receiptPaint(23f, false, Paint.Align.RIGHT);
             canvas.drawText(v, 18, y, valuePaint);
             canvas.drawText(row[1], 366, y, labelPaint);
             y += 36;
@@ -465,11 +465,11 @@ public class MainActivity extends Activity {
             canvas.drawText("العدد", 57, top + 29, hdr);
             canvas.drawText("البيان / نوع الطرد", 231, top + 29, hdr);
 
-            Paint val = receiptPaint(22f, true, Paint.Align.CENTER);
+            Paint val = receiptPaint(22f, false, Paint.Align.CENTER);
             canvas.drawText(pieces, 57, top + 71, val);
             canvas.drawText(packageType.isEmpty() ? "طرد" : packageType, 231, top + 71, val);
 
-            Paint descPaint = receiptPaint(20f, true, Paint.Align.CENTER);
+            Paint descPaint = receiptPaint(20f, false, Paint.Align.CENTER);
             canvas.drawText(description.isEmpty() ? "-" : description, 192, top + 113, descPaint);
 
             y = bottom + 18;
@@ -483,9 +483,9 @@ public class MainActivity extends Activity {
         Bitmap out = Bitmap.createBitmap(384, 108, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(out);
         canvas.drawColor(Color.WHITE);
-        Paint p = receiptPaint(19f, true, Paint.Align.CENTER);
+        Paint p = receiptPaint(19f, false, Paint.Align.CENTER);
         canvas.drawText("امسح رمز QR لتتبع الشحنة مباشرة", 192, 34, p);
-        Paint p2 = receiptPaint(18f, true, Paint.Align.CENTER);
+        Paint p2 = receiptPaint(18f, false, Paint.Align.CENTER);
         canvas.drawText("تصلك تحديثات الرحلة ورمز الاستلام عبر واتساب", 192, 66, p2);
         return out;
     }
