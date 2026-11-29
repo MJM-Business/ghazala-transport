@@ -10,6 +10,10 @@ import android.content.ServiceConnection;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.graphics.Typeface;
 import android.graphics.Color;
 import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
@@ -293,103 +297,183 @@ public class MainActivity extends Activity {
         return v.substring(0, Math.max(0, max - 1)) + "…";
     }
 
+
+    private Paint receiptPaint(float size, boolean bold, Paint.Align align) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(Color.BLACK);
+        p.setTextSize(size);
+        p.setTextAlign(align);
+        p.setTypeface(Typeface.create("sans-serif", bold ? Typeface.BOLD : Typeface.NORMAL));
+        p.setSubpixelText(true);
+        p.setDither(true);
+        return p;
+    }
+
+    private void drawReceiptLine(Canvas canvas, float y) {
+        Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
+        line.setColor(Color.BLACK);
+        line.setStrokeWidth(2f);
+        canvas.drawLine(16, y, 368, y, line);
+    }
+
+    private void drawReceiptRow(Canvas canvas, String value, String label, float y) {
+        String v = value == null ? "" : value.trim();
+        if (v.isEmpty() || "-".equals(v) || "—".equals(v)) return;
+        Paint valuePaint = receiptPaint(24f, true, Paint.Align.LEFT);
+        Paint labelPaint = receiptPaint(23f, true, Paint.Align.RIGHT);
+        canvas.drawText(v, 18, y, valuePaint);
+        canvas.drawText(label, 366, y, labelPaint);
+    }
+
+    private Bitmap renderReceiptHeaderBitmap(String awb) {
+        final int width = 384;
+        final int height = 190;
+        Bitmap out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(out);
+        canvas.drawColor(Color.WHITE);
+
+        Bitmap logo = loadOfficialLogo();
+        if (logo != null) {
+            int lw = Math.min(82, logo.getWidth());
+            int lh = Math.max(1, Math.round(logo.getHeight() * (lw / (float) logo.getWidth())));
+            Bitmap scaled = Bitmap.createScaledBitmap(logo, lw, lh, true);
+            canvas.drawBitmap(scaled, width - lw - 18, 8, null);
+        }
+
+        Paint brand = receiptPaint(29f, true, Paint.Align.CENTER);
+        canvas.drawText("غزالا ترانسبورت", width / 2f - 28, 47, brand);
+
+        Paint sub = receiptPaint(22f, true, Paint.Align.CENTER);
+        canvas.drawText("رقم الشحنة والتتبع", width / 2f, 92, sub);
+
+        Paint awbPaint = receiptPaint(31f, true, Paint.Align.CENTER);
+        canvas.drawText(awb, width / 2f, 132, awbPaint);
+
+        drawReceiptLine(canvas, 165);
+        return out;
+    }
+
+    private Bitmap renderReceiptDetailsBitmap(JSONObject data) {
+        String sender = trimReceiptText(data.optString("sender", ""), 24);
+        String senderMobile = data.optString("senderMobile", "");
+        String recipient = trimReceiptText(data.optString("recipient", ""), 24);
+        String recipientMobile = data.optString("recipientMobile", "");
+        String origin = trimReceiptText(data.optString("origin", ""), 20);
+        String destination = trimReceiptText(data.optString("destination", ""), 20);
+        String pieces = String.valueOf(data.optInt("pieces", 1));
+        double weightValue = data.optDouble("weight", 0);
+        String weight = weightValue > 0
+                ? String.valueOf(weightValue).replaceAll("\\.0$", "") + " كجم" : "";
+        String packageType = trimReceiptText(data.optString("packageType", ""), 24);
+        String description = trimReceiptText(data.optString("description", ""), 44);
+        String routeCode = trimReceiptText(data.optString("routeCode", ""), 18);
+        String date = data.optString("date", "");
+        String time = data.optString("time", "");
+
+        int rows = 0;
+        String[][] summary = new String[][]{
+                {origin, "من فرع:"},
+                {destination, "إلى فرع:"},
+                {routeCode, "الترميز:"},
+                {pieces, "عدد الطرود:"},
+                {weight, "الوزن:"},
+                {(date + " " + time).trim(), "التاريخ:"},
+                {sender, "المرسل:"},
+                {senderMobile, "جوال المرسل:"},
+                {recipient, "المستلم:"},
+                {recipientMobile, "جوال المستلم:"}
+        };
+        for (String[] row : summary) {
+            if (row[0] != null && !row[0].trim().isEmpty() && !"-".equals(row[0].trim()) && !"—".equals(row[0].trim())) rows++;
+        }
+
+        boolean hasParcel = !packageType.isEmpty() || !description.isEmpty();
+        int height = 34 + rows * 34 + 24 + (hasParcel ? 150 : 0);
+        Bitmap out = Bitmap.createBitmap(384, Math.max(height, 260), Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(out);
+        canvas.drawColor(Color.WHITE);
+
+        float y = 28;
+        for (String[] row : summary) {
+            String v = row[0] == null ? "" : row[0].trim();
+            if (v.isEmpty() || "-".equals(v) || "—".equals(v)) continue;
+            drawReceiptRow(canvas, v, row[1], y);
+            y += 34;
+            if ("التاريخ:".equals(row[1]) || "جوال المستلم:".equals(row[1])) {
+                drawReceiptLine(canvas, y - 12);
+                y += 14;
+            }
+        }
+
+        if (hasParcel) {
+            Paint title = receiptPaint(24f, true, Paint.Align.CENTER);
+            canvas.drawText("تفاصيل الشحنة", 192, y + 8, title);
+            y += 24;
+
+            Paint border = new Paint(Paint.ANTI_ALIAS_FLAG);
+            border.setColor(Color.BLACK);
+            border.setStyle(Paint.Style.STROKE);
+            border.setStrokeWidth(2f);
+
+            float left = 18, right = 366, top = y, bottom = y + 110;
+            canvas.drawRect(left, top, right, bottom, border);
+            canvas.drawLine(88, top, 88, bottom, border);
+            canvas.drawLine(left, top + 36, right, top + 36, border);
+            canvas.drawLine(left, top + 72, right, top + 72, border);
+
+            Paint hdr = receiptPaint(21f, true, Paint.Align.CENTER);
+            canvas.drawText("العدد", 53, top + 25, hdr);
+            canvas.drawText("البيان / نوع الطرد", 226, top + 25, hdr);
+
+            Paint valCenter = receiptPaint(22f, true, Paint.Align.CENTER);
+            canvas.drawText(pieces, 53, top + 61, valCenter);
+            canvas.drawText(packageType.isEmpty() ? "طرد" : packageType, 226, top + 61, valCenter);
+
+            Paint desc = receiptPaint(20f, true, Paint.Align.CENTER);
+            canvas.drawText(description.isEmpty() ? "-" : description, 192, top + 97, desc);
+        }
+
+        return out;
+    }
+
+    private Bitmap renderReceiptFooterBitmap() {
+        Bitmap out = Bitmap.createBitmap(384, 74, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(out);
+        canvas.drawColor(Color.WHITE);
+        Paint p = receiptPaint(20f, true, Paint.Align.CENTER);
+        canvas.drawText("امسح رمز QR لتتبع الشحنة مباشرة", 192, 31, p);
+        Paint p2 = receiptPaint(18f, true, Paint.Align.CENTER);
+        canvas.drawText("تظهر لك آخر حالة للشحنة", 192, 58, p2);
+        return out;
+    }
+
     private String printSunmiReceipt(String json) {
         try {
             if (sunmiPrinterService == null) return "PRINTER_NOT_READY";
 
             JSONObject data = new JSONObject(json);
             String awb = data.optString("awb", "");
-            String sender = trimReceiptText(data.optString("sender", ""), 24);
-            String senderMobile = data.optString("senderMobile", "");
-            String recipient = trimReceiptText(data.optString("recipient", ""), 24);
-            String recipientMobile = data.optString("recipientMobile", "");
-            String origin = trimReceiptText(data.optString("origin", ""), 20);
-            String destination = trimReceiptText(data.optString("destination", ""), 20);
-            String pieces = String.valueOf(data.optInt("pieces", 1));
-            double weightValue = data.optDouble("weight", 0);
-            String weight = weightValue > 0
-                    ? String.valueOf(weightValue).replaceAll("\\.0$", "") + " كجم" : "";
-            String packageType = trimReceiptText(data.optString("packageType", ""), 24);
-            String description = trimReceiptText(data.optString("description", ""), 44);
-            String routeCode = trimReceiptText(data.optString("routeCode", ""), 18);
-            String date = data.optString("date", "");
-            String time = data.optString("time", "");
             String trackingUrl = data.optString("trackingUrl", awb);
 
             invokeSunmi("printerInit", new Object[]{null});
             invokeSunmi("setAlignment", 1, null);
 
-            // Approved receipt header: compact logo and Arabic brand only.
-            Bitmap logo = loadOfficialLogo();
-            if (logo != null) {
-                try {
-                    invokeSunmi("printBitmap", logo, null);
-                } catch (Exception ignored) {}
-            }
-            invokeSunmi("setFontSize", 25.0f, null);
-            invokeSunmi("printText", "غزالا ترانسبورت\n", null);
-            invokeSunmi("setFontSize", 14.0f, null);
-            invokeSunmi("printText", "--------------------------------\n", null);
+            // Render Arabic text through Android Canvas instead of the printer's weak built-in font.
+            Bitmap header = renderReceiptHeaderBitmap(awb);
+            invokeSunmi("printBitmap", header, null);
 
-            // Tracking section.
-            invokeSunmi("setFontSize", 19.0f, null);
-            invokeSunmi("printText", "رقم الشحنة والتتبع\n", null);
-            invokeSunmi("setFontSize", 29.0f, null);
-            invokeSunmi("printText", awb + "\n", null);
+            invokeSunmi("setAlignment", 1, null);
             invokeSunmi("printBarCode", awb, 8, 82, 2, 0, null);
             invokeSunmi("lineWrap", 1, null);
-            invokeSunmi("setFontSize", 14.0f, null);
-            invokeSunmi("printText", "--------------------------------\n", null);
 
-            // Reference-style two-column summary.
-            invokeSunmi("setAlignment", 0, null);
-            printArabicRow(origin, "من فرع:");
-            printArabicRow(destination, "إلى فرع:");
-            printArabicRow(routeCode, "الترميز:");
-            printArabicRow(pieces, "عدد الطرود:");
-            printArabicRow(weight, "الوزن:");
-            printArabicRow((date + " " + time).trim(), "التاريخ:");
+            Bitmap details = renderReceiptDetailsBitmap(data);
+            invokeSunmi("printBitmap", details, null);
 
-            invokeSunmi("setFontSize", 14.0f, null);
-            invokeSunmi("printText", "--------------------------------\n", null);
-
-            // Sender / receiver.
-            printArabicRow(sender, "المرسل:");
-            printArabicRow(senderMobile, "جوال المرسل:");
-            printArabicRow(recipient, "المستلم:");
-            printArabicRow(recipientMobile, "جوال المستلم:");
-
-            // Parcel table: only actual shipment details, no empty rows.
-            boolean hasParcelDetails = !packageType.isEmpty() || !description.isEmpty();
-            if (hasParcelDetails) {
-                invokeSunmi("setAlignment", 1, null);
-                invokeSunmi("setFontSize", 14.0f, null);
-                invokeSunmi("printText", "--------------------------------\n", null);
-                invokeSunmi("setFontSize", 18.0f, null);
-                invokeSunmi("printText", "+------------------------------+\n", null);
-                invokeSunmi("printText", "| البيان / نوع الطرد | العدد |\n", null);
-                invokeSunmi("printText", "+------------------------------+\n", null);
-                invokeSunmi("setAlignment", 0, null);
-                invokeSunmi("setFontSize", 19.0f, null);
-                printColumns(pieces, packageType.isEmpty() ? "طرد" : packageType);
-                if (!description.isEmpty()) {
-                    invokeSunmi("setFontSize", 18.0f, null);
-                    invokeSunmi("printText", description + "\n", null);
-                }
-                invokeSunmi("setAlignment", 1, null);
-                invokeSunmi("setFontSize", 18.0f, null);
-                invokeSunmi("printText", "+------------------------------+\n", null);
-            }
-
-            // Bottom QR, medium size to keep the receipt compact.
             invokeSunmi("setAlignment", 1, null);
-            invokeSunmi("setFontSize", 14.0f, null);
-            invokeSunmi("printText", "--------------------------------\n", null);
             invokeSunmi("printQRCode", trackingUrl.isEmpty() ? awb : trackingUrl, 5, 1, null);
-            invokeSunmi("setFontSize", 16.0f, null);
-            invokeSunmi("printText", "امسح رمز QR لتتبع الشحنة مباشرة\n", null);
-            invokeSunmi("setFontSize", 15.0f, null);
-            invokeSunmi("printText", "تظهر لك آخر حالة للشحنة\n", null);
+
+            Bitmap footer = renderReceiptFooterBitmap();
+            invokeSunmi("printBitmap", footer, null);
             invokeSunmi("lineWrap", 1, null);
 
             return "OK";
