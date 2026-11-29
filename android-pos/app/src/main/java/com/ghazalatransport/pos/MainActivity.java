@@ -204,46 +204,26 @@ public class MainActivity extends Activity {
             in.close();
             if (original == null) return null;
 
-            // Thermal printers turn the dark brand background into a solid block.
-            // Build a light edge/outline version instead so the Ghazala artwork stays readable.
-            int targetWidth = 108;
-            int targetHeight = Math.max(1, Math.round(original.getHeight() * (targetWidth / (float) original.getWidth())));
-            Bitmap scaled = Bitmap.createScaledBitmap(original, targetWidth, targetHeight, true);
-            Bitmap thermal = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888);
+            // This asset is already prepared for thermal printing.
+            // Keep it crisp instead of running edge detection again.
+            int targetWidth = 112;
+            int targetHeight = Math.max(1,
+                    Math.round(original.getHeight() * (targetWidth / (float) original.getWidth())));
+            Bitmap scaled = Bitmap.createScaledBitmap(original, targetWidth, targetHeight, false);
 
-            int[][] gray = new int[targetHeight][targetWidth];
+            // Force a clean white background with hard black pixels for thermal clarity.
+            Bitmap thermal = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888);
             for (int y = 0; y < targetHeight; y++) {
                 for (int x = 0; x < targetWidth; x++) {
                     int p = scaled.getPixel(x, y);
                     int a = Color.alpha(p);
-                    if (a < 24) {
-                        gray[y][x] = 255;
-                    } else {
-                        gray[y][x] = Math.round(
-                                0.299f * Color.red(p) +
-                                0.587f * Color.green(p) +
-                                0.114f * Color.blue(p));
-                    }
-                    thermal.setPixel(x, y, Color.WHITE);
+                    int gray = Math.round(
+                            0.299f * Color.red(p) +
+                            0.587f * Color.green(p) +
+                            0.114f * Color.blue(p));
+                    thermal.setPixel(x, y, (a > 28 && gray < 180) ? Color.BLACK : Color.WHITE);
                 }
             }
-
-            for (int y = 1; y < targetHeight - 1; y++) {
-                for (int x = 1; x < targetWidth - 1; x++) {
-                    int gx =
-                            -gray[y-1][x-1] + gray[y-1][x+1] +
-                            -2*gray[y][x-1] + 2*gray[y][x+1] +
-                            -gray[y+1][x-1] + gray[y+1][x+1];
-                    int gy =
-                            -gray[y-1][x-1] - 2*gray[y-1][x] - gray[y-1][x+1] +
-                             gray[y+1][x-1] + 2*gray[y+1][x] + gray[y+1][x+1];
-                    int magnitude = Math.abs(gx) + Math.abs(gy);
-                    if (magnitude > 135) {
-                        thermal.setPixel(x, y, Color.BLACK);
-                    }
-                }
-            }
-
             return thermal;
         } catch (Exception ignored) {
             return null;
