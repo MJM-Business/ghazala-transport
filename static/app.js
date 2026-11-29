@@ -1059,11 +1059,9 @@ function landingPage(){return `<div class="landing-shell"><div class="landing-wr
     <p>تابع كيف تنتقل الشحنة بين الفروع، من التسجيل في جهاز POS حتى الاستلام النهائي وتحديث الحالة في جميع البوابات.</p>
     <div class="ghz-flow-tabs" role="tablist" aria-label="Shipment workflow">
       <button class="ghz-flow-tab active" type="button" data-flow-step="0"><b>01</b><span>إنشاء الشحنة</span></button>
-      <button class="ghz-flow-tab" type="button" data-flow-step="1"><b>02</b><span>جاهزة للإرسال</span></button>
-      <button class="ghz-flow-tab" type="button" data-flow-step="2"><b>03</b><span>تم الترحيل</span></button>
-      <button class="ghz-flow-tab" type="button" data-flow-step="3"><b>04</b><span>في الطريق</span></button>
-      <button class="ghz-flow-tab" type="button" data-flow-step="4"><b>05</b><span>وصلت للفرع</span></button>
-      <button class="ghz-flow-tab" type="button" data-flow-step="5"><b>06</b><span>تم الاستلام</span></button>
+      <button class="ghz-flow-tab" type="button" data-flow-step="1"><b>02</b><span>تم الترحيل</span></button>
+      <button class="ghz-flow-tab" type="button" data-flow-step="2"><b>03</b><span>في الطريق</span></button>
+      <button class="ghz-flow-tab" type="button" data-flow-step="3"><b>04</b><span>تم الاستلام</span></button>
     </div>
   </div>
   <div class="ghz-flow-stage" data-flow-active="0">
@@ -1458,12 +1456,10 @@ function bindLandingInteractions() {
   if(window.__ghzFlowTimer){clearInterval(window.__ghzFlowTimer);window.__ghzFlowTimer=null}
   if(flowStage&&flowTabs.length){
     const flowContent=[
-      ['01 / 06','إنشاء الشحنة','يقوم مستخدم POS بتسجيل بيانات الشحنة وإنشاء رقم AWB والباركود وQR.'],
-      ['02 / 06','جاهزة للإرسال','تظهر الشحنة في سجلات الفرع وتكون جاهزة للمراجعة والطباعة قبل الترحيل.'],
-      ['03 / 06','تم الترحيل','يضغط مستخدم POS على Dispatch فتتحدث الحالة وتظهر الشحنة مباشرة لفرع الوجهة.'],
-      ['04 / 06','في الطريق','تنتقل الشحنة بين الفرعين مع بقاء نفس السجل المركزي متاحاً للإدارة والفرعين.'],
-      ['05 / 06','وصلت للفرع','تظهر الشحنة في Incoming Shipments لدى فرع الوجهة مع خيار Shipment Received.'],
-      ['06 / 06','تم الاستلام','عند التأكيد من POS أو الكمبيوتر تتحدث الحالة إلى Delivered في فرع الإرسال وفرع الوجهة ولوحة الإدارة.']
+      ['01 / 04','إنشاء الشحنة','يقوم مستخدم POS بتسجيل بيانات الشحنة وإنشاء رقم AWB والباركود وQR.'],
+      ['02 / 04','تم الترحيل','يضغط مستخدم POS على Dispatch فتتحدث الحالة وتظهر الشحنة مباشرة لفرع الوجهة.'],
+      ['03 / 04','في الطريق','تنتقل الشحنة بين الفرعين مع بقاء نفس السجل المركزي متاحاً للإدارة والفرعين.'],
+      ['04 / 04','تم الاستلام','عند التأكيد من POS أو الكمبيوتر تتحدث الحالة إلى Delivered في فرع الإرسال وفرع الوجهة ولوحة الإدارة.']
     ];
     const activateFlow=(index)=>{
       const i=((Number(index)||0)%flowTabs.length+flowTabs.length)%flowTabs.length;
