@@ -359,7 +359,7 @@ public class MainActivity extends Activity {
             canvas.drawBitmap(scaled, width - lw - 10, 4, null);
         }
 
-        Paint brand = receiptPaintMedium(28f, Paint.Align.CENTER);
+        Paint brand = receiptPaint(28f, true, Paint.Align.CENTER);
         canvas.drawText("غزالا ترانسبورت", width / 2f, 48, brand);
 
         Paint subLine = receiptPaint(17f, false, Paint.Align.CENTER);
@@ -376,10 +376,51 @@ public class MainActivity extends Activity {
         return out;
     }
 
+    private String arabicizeName(String value) {
+        String v = value == null ? "" : value.trim();
+        if (v.isEmpty()) return v;
+        // Keep names already entered in Arabic exactly as they are.
+        if (v.matches(".*[\\u0600-\\u06FF].*")) return v;
+
+        String s = v.toLowerCase(java.util.Locale.ROOT);
+        String[][] pairs = new String[][]{
+                {"sh","ش"},{"kh","خ"},{"gh","غ"},{"ch","تش"},{"th","ث"},{"dh","ذ"},
+                {"aa","ا"},{"ee","ي"},{"oo","و"},
+                {"a","ا"},{"b","ب"},{"c","ك"},{"d","د"},{"e","ي"},{"f","ف"},{"g","ج"},
+                {"h","ه"},{"i","ي"},{"j","ج"},{"k","ك"},{"l","ل"},{"m","م"},{"n","ن"},
+                {"o","و"},{"p","ب"},{"q","ق"},{"r","ر"},{"s","س"},{"t","ت"},{"u","و"},
+                {"v","ف"},{"w","و"},{"x","كس"},{"y","ي"},{"z","ز"}
+        };
+        StringBuilder out = new StringBuilder();
+        int i = 0;
+        while (i < s.length()) {
+            char ch = s.charAt(i);
+            if (Character.isWhitespace(ch) || ch=='-' || Character.isDigit(ch)) {
+                out.append(ch);
+                i++;
+                continue;
+            }
+            boolean matched = false;
+            for (String[] pair : pairs) {
+                if (s.startsWith(pair[0], i)) {
+                    out.append(pair[1]);
+                    i += pair[0].length();
+                    matched = true;
+                    break;
+                }
+            }
+            if (!matched) {
+                out.append(ch);
+                i++;
+            }
+        }
+        return out.toString().replaceAll("\\s+"," ").trim();
+    }
+
     private Bitmap renderReceiptDetailsBitmap(JSONObject data) {
-        String sender = trimReceiptText(data.optString("sender", ""), 22);
+        String sender = trimReceiptText(arabicizeName(data.optString("sender", "")), 22);
         String senderMobile = data.optString("senderMobile", "");
-        String recipient = trimReceiptText(data.optString("recipient", ""), 22);
+        String recipient = trimReceiptText(arabicizeName(data.optString("recipient", "")), 22);
         String recipientMobile = data.optString("recipientMobile", "");
         String origin = trimReceiptText(data.optString("origin", ""), 22);
         String destination = trimReceiptText(data.optString("destination", ""), 22);
@@ -428,7 +469,7 @@ public class MainActivity extends Activity {
                 y += 16;
             }
 
-            Paint valuePaint = receiptPaintMedium(19f, Paint.Align.LEFT);
+            Paint valuePaint = receiptPaint(19f, true, Paint.Align.LEFT);
             Paint labelPaint = receiptPaint(19f, true, Paint.Align.RIGHT);
             canvas.drawText(v, 18, y, valuePaint);
             canvas.drawText(row[1], 366, y, labelPaint);
@@ -454,11 +495,11 @@ public class MainActivity extends Activity {
             canvas.drawText("العدد", 57, top + 29, hdr);
             canvas.drawText("البيان / نوع الطرد", 231, top + 29, hdr);
 
-            Paint val = receiptPaintMedium(18f, Paint.Align.CENTER);
+            Paint val = receiptPaint(18f, true, Paint.Align.CENTER);
             canvas.drawText(pieces, 57, top + 71, val);
             canvas.drawText(packageType.isEmpty() ? "طرد" : packageType, 231, top + 71, val);
 
-            Paint descPaint = receiptPaintMedium(17f, Paint.Align.CENTER);
+            Paint descPaint = receiptPaint(17f, true, Paint.Align.CENTER);
             canvas.drawText(description.isEmpty() ? "-" : description, 192, top + 113, descPaint);
 
             y = bottom + 18;
