@@ -203,33 +203,41 @@ public class MainActivity extends Activity {
 
     private Bitmap loadOfficialLogo() {
         try {
-            InputStream in = getAssets().open("ghazala-thermal-logo-bw.png");
+            InputStream in = getAssets().open("ghazala-logo-original.png");
             Bitmap original = BitmapFactory.decodeStream(in);
             in.close();
             if (original == null) return null;
 
-            int targetWidth = 104;
-            int targetHeight = Math.max(1,
-                    Math.round(original.getHeight() * (targetWidth / (float) original.getWidth())));
-            Bitmap scaled = Bitmap.createScaledBitmap(original, targetWidth, targetHeight, true);
-            Bitmap thermal = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888);
-
-            // Detect whether the source logo has a dark or light background from its corners.
-            int[] corners = new int[]{
-                    scaled.getPixel(0,0),
-                    scaled.getPixel(targetWidth-1,0),
-                    scaled.getPixel(0,targetHeight-1),
-                    scaled.getPixel(targetWidth-1,targetHeight-1)
-            };
-            int bgGray = 0;
-            for (int p : corners) {
-                bgGray += Math.round(
-                        0.299f * Color.red(p) +
-                        0.587f * Color.green(p) +
-                        0.114f * Color.blue(p));
+            // Crop to visible artwork so the logo is not lost inside empty margins.
+            int minX = original.getWidth(), minY = original.getHeight(), maxX = -1, maxY = -1;
+            for (int y = 0; y < original.getHeight(); y++) {
+                for (int x = 0; x < original.getWidth(); x++) {
+                    int p = original.getPixel(x, y);
+                    int a = Color.alpha(p);
+                    int gray = Math.round(
+                            0.299f * Color.red(p) +
+                            0.587f * Color.green(p) +
+                            0.114f * Color.blue(p));
+                    if (a > 24 && gray < 245) {
+                        if (x < minX) minX = x;
+                        if (x > maxX) maxX = x;
+                        if (y < minY) minY = y;
+                        if (y > maxY) maxY = y;
+                    }
+                }
             }
-            bgGray /= corners.length;
-            boolean darkBackground = bgGray < 128;
+            if (maxX < minX || maxY < minY) {
+                minX = 0; minY = 0; maxX = original.getWidth() - 1; maxY = original.getHeight() - 1;
+            }
+
+            Bitmap cropped = Bitmap.createBitmap(
+                    original, minX, minY, maxX - minX + 1, maxY - minY + 1);
+
+            int targetWidth = 82;
+            int targetHeight = Math.max(1,
+                    Math.round(cropped.getHeight() * (targetWidth / (float) cropped.getWidth())));
+            Bitmap scaled = Bitmap.createScaledBitmap(cropped, targetWidth, targetHeight, true);
+            Bitmap thermal = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888);
 
             for (int y = 0; y < targetHeight; y++) {
                 for (int x = 0; x < targetWidth; x++) {
@@ -239,18 +247,7 @@ public class MainActivity extends Activity {
                             0.299f * Color.red(p) +
                             0.587f * Color.green(p) +
                             0.114f * Color.blue(p));
-
-                    boolean mark;
-                    if (a < 24) {
-                        mark = false;
-                    } else if (darkBackground) {
-                        // Dark source background becomes white paper; print only brighter logo artwork.
-                        mark = gray > Math.min(245, bgGray + 45);
-                    } else {
-                        // Light background: print the darker artwork.
-                        mark = gray < Math.max(20, bgGray - 45);
-                    }
-                    thermal.setPixel(x, y, mark ? Color.BLACK : Color.WHITE);
+                    thermal.setPixel(x, y, (a > 24 && gray < 150) ? Color.BLACK : Color.WHITE);
                 }
             }
             return thermal;
@@ -297,6 +294,20 @@ public class MainActivity extends Activity {
         return v.substring(0, Math.max(0, max - 1)) + "…";
     }
 
+
+    private Paint receiptPaintMedium(float size, Paint.Align align) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
+        p.setColor(Color.BLACK);
+        p.setTextSize(size);
+        p.setTextAlign(align);
+        p.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        p.setFakeBoldText(false);
+        p.setStyle(Paint.Style.FILL);
+        p.setSubpixelText(true);
+        p.setDither(false);
+        p.setHinting(Paint.HINTING_ON);
+        return p;
+    }
 
     private Paint receiptPaint(float size, boolean bold, Paint.Align align) {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
@@ -367,11 +378,11 @@ public class MainActivity extends Activity {
             int lw = Math.min(78, logo.getWidth());
             int lh = Math.max(1, Math.round(logo.getHeight() * (lw / (float) logo.getWidth())));
             Bitmap scaled = Bitmap.createScaledBitmap(logo, lw, lh, true);
-            canvas.drawBitmap(scaled, width - lw - 18, 8, null);
+            canvas.drawBitmap(scaled, width - lw - 14, 8, null);
         }
 
-        Paint brand = receiptPaint(28f, true, Paint.Align.CENTER);
-        canvas.drawText("غزالا ترانسبورت", 166, 48, brand);
+        Paint brand = receiptPaintMedium(28f, Paint.Align.CENTER);
+        canvas.drawText("غزالا ترانسبورت", 154, 48, brand);
 
         Paint subLine = receiptPaint(17f, false, Paint.Align.CENTER);
         canvas.drawText("لنقل واستلام الشحنات", 166, 78, subLine);
@@ -381,7 +392,7 @@ public class MainActivity extends Activity {
         Paint track = receiptPaint(21f, false, Paint.Align.CENTER);
         canvas.drawText("رقم الشحنة والتتبع", width / 2f, 130, track);
 
-        Paint awbPaint = receiptPaint(31f, true, Paint.Align.CENTER);
+        Paint awbPaint = receiptPaintMedium(31f, Paint.Align.CENTER);
         canvas.drawText(awb, width / 2f, 177, awbPaint);
 
         return out;
@@ -439,8 +450,8 @@ public class MainActivity extends Activity {
                 y += 16;
             }
 
-            Paint valuePaint = receiptPaint(19f, false, Paint.Align.LEFT);
-            Paint labelPaint = receiptPaint(19f, false, Paint.Align.RIGHT);
+            Paint valuePaint = receiptPaintMedium(19f, Paint.Align.LEFT);
+            Paint labelPaint = receiptPaintMedium(19f, Paint.Align.RIGHT);
             canvas.drawText(v, 18, y, valuePaint);
             canvas.drawText(row[1], 366, y, labelPaint);
             y += 31;
@@ -461,15 +472,15 @@ public class MainActivity extends Activity {
             canvas.drawLine(left, top + 42, right, top + 42, border);
             canvas.drawLine(left, top + 84, right, top + 84, border);
 
-            Paint hdr = receiptPaint(18f, false, Paint.Align.CENTER);
+            Paint hdr = receiptPaintMedium(18f, Paint.Align.CENTER);
             canvas.drawText("العدد", 57, top + 29, hdr);
             canvas.drawText("البيان / نوع الطرد", 231, top + 29, hdr);
 
-            Paint val = receiptPaint(18f, false, Paint.Align.CENTER);
+            Paint val = receiptPaintMedium(18f, Paint.Align.CENTER);
             canvas.drawText(pieces, 57, top + 71, val);
             canvas.drawText(packageType.isEmpty() ? "طرد" : packageType, 231, top + 71, val);
 
-            Paint descPaint = receiptPaint(17f, false, Paint.Align.CENTER);
+            Paint descPaint = receiptPaintMedium(17f, Paint.Align.CENTER);
             canvas.drawText(description.isEmpty() ? "-" : description, 192, top + 113, descPaint);
 
             y = bottom + 18;
