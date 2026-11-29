@@ -204,15 +204,29 @@ public class MainActivity extends Activity {
             in.close();
             if (original == null) return null;
 
-            // This asset is already prepared for thermal printing.
-            // Keep it crisp instead of running edge detection again.
-            int targetWidth = 112;
+            int targetWidth = 104;
             int targetHeight = Math.max(1,
                     Math.round(original.getHeight() * (targetWidth / (float) original.getWidth())));
-            Bitmap scaled = Bitmap.createScaledBitmap(original, targetWidth, targetHeight, false);
-
-            // Force a clean white background with hard black pixels for thermal clarity.
+            Bitmap scaled = Bitmap.createScaledBitmap(original, targetWidth, targetHeight, true);
             Bitmap thermal = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888);
+
+            // Detect whether the source logo has a dark or light background from its corners.
+            int[] corners = new int[]{
+                    scaled.getPixel(0,0),
+                    scaled.getPixel(targetWidth-1,0),
+                    scaled.getPixel(0,targetHeight-1),
+                    scaled.getPixel(targetWidth-1,targetHeight-1)
+            };
+            int bgGray = 0;
+            for (int p : corners) {
+                bgGray += Math.round(
+                        0.299f * Color.red(p) +
+                        0.587f * Color.green(p) +
+                        0.114f * Color.blue(p));
+            }
+            bgGray /= corners.length;
+            boolean darkBackground = bgGray < 128;
+
             for (int y = 0; y < targetHeight; y++) {
                 for (int x = 0; x < targetWidth; x++) {
                     int p = scaled.getPixel(x, y);
@@ -221,7 +235,18 @@ public class MainActivity extends Activity {
                             0.299f * Color.red(p) +
                             0.587f * Color.green(p) +
                             0.114f * Color.blue(p));
-                    thermal.setPixel(x, y, (a > 28 && gray < 180) ? Color.BLACK : Color.WHITE);
+
+                    boolean mark;
+                    if (a < 24) {
+                        mark = false;
+                    } else if (darkBackground) {
+                        // Dark source background becomes white paper; print only brighter logo artwork.
+                        mark = gray > Math.min(245, bgGray + 45);
+                    } else {
+                        // Light background: print the darker artwork.
+                        mark = gray < Math.max(20, bgGray - 45);
+                    }
+                    thermal.setPixel(x, y, mark ? Color.BLACK : Color.WHITE);
                 }
             }
             return thermal;
@@ -245,6 +270,16 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void printReadableField(String label, String value) throws Exception {
+        String v = value == null ? "" : value.trim();
+        if (v.isEmpty() || "-".equals(v) || "—".equals(v)) return;
+        invokeSunmi("setAlignment", 0, null);
+        invokeSunmi("setFontSize", 17.0f, null);
+        invokeSunmi("printText", label + "\n", null);
+        invokeSunmi("setFontSize", 23.0f, null);
+        invokeSunmi("printText", v + "\n", null);
+    }
+
     private String trimReceiptText(String value, int max) {
         String v = value == null ? "" : value.trim().replaceAll("\\s+", " ");
         if (v.length() <= max) return v;
@@ -257,18 +292,19 @@ public class MainActivity extends Activity {
 
             JSONObject data = new JSONObject(json);
             String awb = data.optString("awb", "");
-            String sender = trimReceiptText(data.optString("sender", ""), 24);
+            String sender = trimReceiptText(data.optString("sender", ""), 26);
             String senderMobile = data.optString("senderMobile", "");
-            String recipient = trimReceiptText(data.optString("recipient", ""), 24);
+            String recipient = trimReceiptText(data.optString("recipient", ""), 26);
             String recipientMobile = data.optString("recipientMobile", "");
-            String origin = trimReceiptText(data.optString("origin", ""), 18);
-            String destination = trimReceiptText(data.optString("destination", ""), 18);
-            String payment = trimReceiptText(data.optString("payment", ""), 24);
+            String origin = trimReceiptText(data.optString("origin", ""), 20);
+            String destination = trimReceiptText(data.optString("destination", ""), 20);
+            String payment = trimReceiptText(data.optString("payment", ""), 26);
             String pieces = String.valueOf(data.optInt("pieces", 1));
             double weightValue = data.optDouble("weight", 0);
-            String weight = weightValue > 0 ? String.valueOf(weightValue).replaceAll("\\.0$", "") + " kg" : "";
-            String packageType = trimReceiptText(data.optString("packageType", "Parcel"), 22);
-            String description = trimReceiptText(data.optString("description", ""), 42);
+            String weight = weightValue > 0
+                    ? String.valueOf(weightValue).replaceAll("\\.0$", "") + " kg" : "";
+            String packageType = trimReceiptText(data.optString("packageType", "Parcel"), 24);
+            String description = trimReceiptText(data.optString("description", ""), 48);
             String routeCode = trimReceiptText(data.optString("routeCode", ""), 18);
             String date = data.optString("date", "");
             String time = data.optString("time", "");
@@ -277,76 +313,77 @@ public class MainActivity extends Activity {
             invokeSunmi("printerInit", new Object[]{null});
             invokeSunmi("setAlignment", 1, null);
 
-            // Compact official header.
             Bitmap logo = loadOfficialLogo();
             if (logo != null) {
                 try {
                     invokeSunmi("printBitmap", logo, null);
                 } catch (Exception ignored) {}
             }
-            invokeSunmi("setFontSize", 24.0f, null);
+
+            invokeSunmi("setFontSize", 25.0f, null);
             invokeSunmi("printText", "غزالا ترانسبورت\n", null);
-            invokeSunmi("setFontSize", 16.0f, null);
-            invokeSunmi("printText", "GHAZALA TRANSPORT\n", null);
-            invokeSunmi("setFontSize", 13.0f, null);
-            invokeSunmi("printText", "--------------------------------\n", null);
-
-            // Prominent tracking code + compact barcode.
             invokeSunmi("setFontSize", 17.0f, null);
-            invokeSunmi("printText", "رقم الشحنة والتتبع / TRACKING\n", null);
-            invokeSunmi("setFontSize", 27.0f, null);
+            invokeSunmi("printText", "GHAZALA TRANSPORT\n", null);
+            invokeSunmi("setFontSize", 14.0f, null);
+            invokeSunmi("printText", "--------------------------------\n", null);
+
+            invokeSunmi("setFontSize", 18.0f, null);
+            invokeSunmi("printText", "TRACKING / رقم الشحنة\n", null);
+            invokeSunmi("setFontSize", 30.0f, null);
             invokeSunmi("printText", awb + "\n", null);
-            invokeSunmi("setAlignment", 1, null);
-            invokeSunmi("printBarCode", awb, 8, 88, 2, 0, null);
+            invokeSunmi("printBarCode", awb, 8, 82, 2, 0, null);
             invokeSunmi("lineWrap", 1, null);
-            invokeSunmi("setFontSize", 13.0f, null);
+
+            invokeSunmi("setFontSize", 14.0f, null);
             invokeSunmi("printText", "--------------------------------\n", null);
 
-            // Dynamic detail block: only print fields that actually have values.
-            invokeSunmi("setAlignment", 0, null);
-            invokeSunmi("setFontSize", 21.0f, null);
-            printIfPresent(origin, "From / من فرع");
-            printIfPresent(destination, "To / إلى فرع");
-            printIfPresent(routeCode, "Route / الترميز");
-            printIfPresent(pieces, "Pieces / عدد الطرود");
-            printIfPresent(weight, "Weight / الوزن");
-            printIfPresent((date + " " + time).trim(), "Date / التاريخ");
-            printIfPresent(payment, "Payment / الدفع");
+            // Clear shipment summary: label on one line, larger value under it.
+            printReadableField("FROM / من فرع", origin);
+            printReadableField("TO / إلى فرع", destination);
+            printReadableField("ROUTE / الترميز", routeCode);
+            printReadableField("PIECES / عدد الطرود", pieces);
+            printReadableField("WEIGHT / الوزن", weight);
+            printReadableField("DATE / التاريخ", (date + " " + time).trim());
+            printReadableField("PAYMENT / الدفع", payment);
 
-            invokeSunmi("setFontSize", 13.0f, null);
+            invokeSunmi("setAlignment", 1, null);
+            invokeSunmi("setFontSize", 14.0f, null);
             invokeSunmi("printText", "--------------------------------\n", null);
 
-            // Sender / receiver with larger, darker-looking thermal text.
-            invokeSunmi("setFontSize", 21.0f, null);
-            printIfPresent(sender, "Sender / المرسل");
-            printIfPresent(senderMobile, "Sender Mobile");
-            printIfPresent(recipient, "Recipient / المستلم");
-            printIfPresent(recipientMobile, "Receiver Mobile");
+            invokeSunmi("setFontSize", 19.0f, null);
+            invokeSunmi("printText", "SENDER / المرسل\n", null);
+            printReadableField("NAME / الاسم", sender);
+            printReadableField("MOBILE / الجوال", senderMobile);
 
-            // Shipment detail section only when useful.
+            invokeSunmi("setAlignment", 1, null);
+            invokeSunmi("setFontSize", 14.0f, null);
+            invokeSunmi("printText", "--------------------------------\n", null);
+
+            invokeSunmi("setFontSize", 19.0f, null);
+            invokeSunmi("printText", "RECIPIENT / المستلم\n", null);
+            printReadableField("NAME / الاسم", recipient);
+            printReadableField("MOBILE / الجوال", recipientMobile);
+
             boolean hasParcelDetails = !packageType.isEmpty() || !description.isEmpty();
             if (hasParcelDetails) {
-                invokeSunmi("setFontSize", 13.0f, null);
-                invokeSunmi("printText", "--------------------------------\n", null);
                 invokeSunmi("setAlignment", 1, null);
-                invokeSunmi("setFontSize", 18.0f, null);
+                invokeSunmi("setFontSize", 14.0f, null);
+                invokeSunmi("printText", "--------------------------------\n", null);
+                invokeSunmi("setFontSize", 19.0f, null);
                 invokeSunmi("printText", "SHIPMENT DETAILS / تفاصيل الشحنة\n", null);
-                invokeSunmi("setAlignment", 0, null);
-                invokeSunmi("setFontSize", 20.0f, null);
-                printIfPresent(pieces, "Qty / العدد");
-                printIfPresent(packageType, "Type / النوع");
-                printIfPresent(description, "Details / البيان");
+                printReadableField("QTY / العدد", pieces);
+                printReadableField("TYPE / النوع", packageType);
+                printReadableField("DETAILS / البيان", description);
             }
 
-            // QR sized for scanning without making the receipt excessively long.
             invokeSunmi("setAlignment", 1, null);
-            invokeSunmi("setFontSize", 13.0f, null);
+            invokeSunmi("setFontSize", 14.0f, null);
             invokeSunmi("printText", "--------------------------------\n", null);
-            invokeSunmi("printQRCode", trackingUrl.isEmpty() ? awb : trackingUrl, 6, 1, null);
+            invokeSunmi("printQRCode", trackingUrl.isEmpty() ? awb : trackingUrl, 5, 1, null);
+            invokeSunmi("setFontSize", 15.0f, null);
+            invokeSunmi("printText", "Scan QR to track shipment\n", null);
             invokeSunmi("setFontSize", 15.0f, null);
             invokeSunmi("printText", "امسح QR لتتبع الشحنة\n", null);
-            invokeSunmi("setFontSize", 13.0f, null);
-            invokeSunmi("printText", "Scan QR to track shipment\n", null);
             invokeSunmi("lineWrap", 1, null);
 
             return "OK";
