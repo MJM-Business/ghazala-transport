@@ -10,8 +10,8 @@ android {
         applicationId 'com.ghazalatransport.pos'
         minSdk 23
         targetSdk 34
-        versionCode 20
-        versionName '0.20.0-prominent-details'
+        versionCode 21
+        versionName '0.21.0-bitmap-receipt'
     }
 
     buildTypes {
