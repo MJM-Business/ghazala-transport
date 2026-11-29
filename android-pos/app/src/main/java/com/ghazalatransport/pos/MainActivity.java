@@ -270,6 +270,13 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void printArabicRow(String value, String label) throws Exception {
+        String v = value == null ? "" : value.trim();
+        if (v.isEmpty() || "-".equals(v) || "—".equals(v)) return;
+        invokeSunmi("setFontSize", 20.0f, null);
+        printColumns(v, label);
+    }
+
     private void printReadableField(String label, String value) throws Exception {
         String v = value == null ? "" : value.trim();
         if (v.isEmpty() || "-".equals(v) || "—".equals(v)) return;
@@ -292,19 +299,18 @@ public class MainActivity extends Activity {
 
             JSONObject data = new JSONObject(json);
             String awb = data.optString("awb", "");
-            String sender = trimReceiptText(data.optString("sender", ""), 26);
+            String sender = trimReceiptText(data.optString("sender", ""), 24);
             String senderMobile = data.optString("senderMobile", "");
-            String recipient = trimReceiptText(data.optString("recipient", ""), 26);
+            String recipient = trimReceiptText(data.optString("recipient", ""), 24);
             String recipientMobile = data.optString("recipientMobile", "");
             String origin = trimReceiptText(data.optString("origin", ""), 20);
             String destination = trimReceiptText(data.optString("destination", ""), 20);
-            String payment = trimReceiptText(data.optString("payment", ""), 26);
             String pieces = String.valueOf(data.optInt("pieces", 1));
             double weightValue = data.optDouble("weight", 0);
             String weight = weightValue > 0
-                    ? String.valueOf(weightValue).replaceAll("\\.0$", "") + " kg" : "";
-            String packageType = trimReceiptText(data.optString("packageType", "Parcel"), 24);
-            String description = trimReceiptText(data.optString("description", ""), 48);
+                    ? String.valueOf(weightValue).replaceAll("\\.0$", "") + " كجم" : "";
+            String packageType = trimReceiptText(data.optString("packageType", ""), 24);
+            String description = trimReceiptText(data.optString("description", ""), 44);
             String routeCode = trimReceiptText(data.optString("routeCode", ""), 18);
             String date = data.optString("date", "");
             String time = data.optString("time", "");
@@ -313,77 +319,77 @@ public class MainActivity extends Activity {
             invokeSunmi("printerInit", new Object[]{null});
             invokeSunmi("setAlignment", 1, null);
 
+            // Approved receipt header: compact logo and Arabic brand only.
             Bitmap logo = loadOfficialLogo();
             if (logo != null) {
                 try {
                     invokeSunmi("printBitmap", logo, null);
                 } catch (Exception ignored) {}
             }
-
             invokeSunmi("setFontSize", 25.0f, null);
             invokeSunmi("printText", "غزالا ترانسبورت\n", null);
-            invokeSunmi("setFontSize", 17.0f, null);
-            invokeSunmi("printText", "GHAZALA TRANSPORT\n", null);
             invokeSunmi("setFontSize", 14.0f, null);
             invokeSunmi("printText", "--------------------------------\n", null);
 
-            invokeSunmi("setFontSize", 18.0f, null);
-            invokeSunmi("printText", "TRACKING / رقم الشحنة\n", null);
-            invokeSunmi("setFontSize", 30.0f, null);
+            // Tracking section.
+            invokeSunmi("setFontSize", 19.0f, null);
+            invokeSunmi("printText", "رقم الشحنة والتتبع\n", null);
+            invokeSunmi("setFontSize", 29.0f, null);
             invokeSunmi("printText", awb + "\n", null);
             invokeSunmi("printBarCode", awb, 8, 82, 2, 0, null);
             invokeSunmi("lineWrap", 1, null);
+            invokeSunmi("setFontSize", 14.0f, null);
+            invokeSunmi("printText", "--------------------------------\n", null);
+
+            // Reference-style two-column summary.
+            invokeSunmi("setAlignment", 0, null);
+            printArabicRow(origin, "من فرع:");
+            printArabicRow(destination, "إلى فرع:");
+            printArabicRow(routeCode, "الترميز:");
+            printArabicRow(pieces, "عدد الطرود:");
+            printArabicRow(weight, "الوزن:");
+            printArabicRow((date + " " + time).trim(), "التاريخ:");
 
             invokeSunmi("setFontSize", 14.0f, null);
             invokeSunmi("printText", "--------------------------------\n", null);
 
-            // Clear shipment summary: label on one line, larger value under it.
-            printReadableField("FROM / من فرع", origin);
-            printReadableField("TO / إلى فرع", destination);
-            printReadableField("ROUTE / الترميز", routeCode);
-            printReadableField("PIECES / عدد الطرود", pieces);
-            printReadableField("WEIGHT / الوزن", weight);
-            printReadableField("DATE / التاريخ", (date + " " + time).trim());
-            printReadableField("PAYMENT / الدفع", payment);
+            // Sender / receiver.
+            printArabicRow(sender, "المرسل:");
+            printArabicRow(senderMobile, "جوال المرسل:");
+            printArabicRow(recipient, "المستلم:");
+            printArabicRow(recipientMobile, "جوال المستلم:");
 
-            invokeSunmi("setAlignment", 1, null);
-            invokeSunmi("setFontSize", 14.0f, null);
-            invokeSunmi("printText", "--------------------------------\n", null);
-
-            invokeSunmi("setFontSize", 19.0f, null);
-            invokeSunmi("printText", "SENDER / المرسل\n", null);
-            printReadableField("NAME / الاسم", sender);
-            printReadableField("MOBILE / الجوال", senderMobile);
-
-            invokeSunmi("setAlignment", 1, null);
-            invokeSunmi("setFontSize", 14.0f, null);
-            invokeSunmi("printText", "--------------------------------\n", null);
-
-            invokeSunmi("setFontSize", 19.0f, null);
-            invokeSunmi("printText", "RECIPIENT / المستلم\n", null);
-            printReadableField("NAME / الاسم", recipient);
-            printReadableField("MOBILE / الجوال", recipientMobile);
-
+            // Parcel table: only actual shipment details, no empty rows.
             boolean hasParcelDetails = !packageType.isEmpty() || !description.isEmpty();
             if (hasParcelDetails) {
                 invokeSunmi("setAlignment", 1, null);
                 invokeSunmi("setFontSize", 14.0f, null);
                 invokeSunmi("printText", "--------------------------------\n", null);
+                invokeSunmi("setFontSize", 18.0f, null);
+                invokeSunmi("printText", "+------------------------------+\n", null);
+                invokeSunmi("printText", "| البيان / نوع الطرد | العدد |\n", null);
+                invokeSunmi("printText", "+------------------------------+\n", null);
+                invokeSunmi("setAlignment", 0, null);
                 invokeSunmi("setFontSize", 19.0f, null);
-                invokeSunmi("printText", "SHIPMENT DETAILS / تفاصيل الشحنة\n", null);
-                printReadableField("QTY / العدد", pieces);
-                printReadableField("TYPE / النوع", packageType);
-                printReadableField("DETAILS / البيان", description);
+                printColumns(pieces, packageType.isEmpty() ? "طرد" : packageType);
+                if (!description.isEmpty()) {
+                    invokeSunmi("setFontSize", 18.0f, null);
+                    invokeSunmi("printText", description + "\n", null);
+                }
+                invokeSunmi("setAlignment", 1, null);
+                invokeSunmi("setFontSize", 18.0f, null);
+                invokeSunmi("printText", "+------------------------------+\n", null);
             }
 
+            // Bottom QR, medium size to keep the receipt compact.
             invokeSunmi("setAlignment", 1, null);
             invokeSunmi("setFontSize", 14.0f, null);
             invokeSunmi("printText", "--------------------------------\n", null);
             invokeSunmi("printQRCode", trackingUrl.isEmpty() ? awb : trackingUrl, 5, 1, null);
+            invokeSunmi("setFontSize", 16.0f, null);
+            invokeSunmi("printText", "امسح رمز QR لتتبع الشحنة مباشرة\n", null);
             invokeSunmi("setFontSize", 15.0f, null);
-            invokeSunmi("printText", "Scan QR to track shipment\n", null);
-            invokeSunmi("setFontSize", 15.0f, null);
-            invokeSunmi("printText", "امسح QR لتتبع الشحنة\n", null);
+            invokeSunmi("printText", "تظهر لك آخر حالة للشحنة\n", null);
             invokeSunmi("lineWrap", 1, null);
 
             return "OK";
