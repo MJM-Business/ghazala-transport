@@ -10,8 +10,8 @@ android {
         applicationId 'com.ghazalatransport.pos'
         minSdk 23
         targetSdk 34
-        versionCode 29
-        versionName '0.29.0-reference-logo-bold-arabic'
+        versionCode 30
+        versionName '0.30.0-bold-title-arabic-names'
     }
 
     buildTypes {
