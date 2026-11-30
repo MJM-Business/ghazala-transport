@@ -2932,7 +2932,7 @@
     const params=new URLSearchParams({format,lang,start:range.start.toISOString(),end:range.end.toISOString(),period:range.period,prepare:'1'});
     state.exporting=format;syncReportExportButtons();toast(reportExportLabel(format,true));
     try{
-      const response=await fetch('/api/reports/shipments?'+params,{credentials:'same-origin',headers:{Accept:'application/json'}});
+      const response=await fetch('/api/reports/shipments?'+params,{credentials:'include',headers:{Accept:'application/json'}});
       if(!response.ok){let message='تعذر تنزيل التقرير. حاول مرة أخرى.';try{message=(await response.json()).error||message}catch(e){}if(response.status===401)message='انتهت الجلسة. سجّل الدخول لتنزيل التقرير.';throw new Error(message)}
       const result=await response.json();
       if(typeof result.url!=='string'||!/^\/api\/reports\/shipments\?ticket=[A-Za-z0-9_-]+$/.test(result.url)||typeof result.filename!=='string'||/[\\/\x00\r\n]/.test(result.filename)||!result.filename.toLowerCase().endsWith('.'+format))throw new Error('تعذر تنزيل التقرير. حاول مرة أخرى.');
@@ -2948,7 +2948,7 @@
     return (match?.[1]||fallback||'document.pdf').replace(/[\\/\x00\r\n]/g,'_');
   }
   async function fetchDocumentBlob(url){
-    const response=await fetch(url,{credentials:'same-origin',headers:{Accept:'application/pdf'}});
+    const response=await fetch(url,{credentials:'include',headers:{Accept:'application/pdf'}});
     if(!response.ok){
       let message=dt('loadError');
       try{message=(await response.json()).error||message}catch(_){}
@@ -2993,7 +2993,7 @@
   }
 
   async function fetchCodeSvg(awb,kind){
-    const response=await fetch(`/api/shipments/${encodeURIComponent(awb)}/${kind}`,{credentials:'same-origin'});
+    const response=await fetch(`/api/shipments/${encodeURIComponent(awb)}/${kind}`,{credentials:'include'});
     if(!response.ok)throw new Error(opsTr('تعذر تحميل رموز البوليصة'));
     const svg=await response.text();
     if(!svg.includes('<svg'))throw new Error(opsTr('تعذر تحميل رموز البوليصة'));
