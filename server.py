@@ -5328,6 +5328,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_PATCH(self): return self.handle_api(self._patch,True)
     def do_DELETE(self): return self.handle_api(self._delete,True)
 
+    def request_is_https(self):
+        forwarded_proto=str(self.headers.get("X-Forwarded-Proto","")).split(",",1)[0].strip().lower()
+        if forwarded_proto=="https":
+            return True
+        forwarded=str(self.headers.get("Forwarded","")).lower()
+        return "proto=https" in forwarded
+
     def current_user(self, con):
         raw = self.headers.get("Cookie", "")
         token = next((part.strip().split("=",1)[1] for part in raw.split(";") if part.strip().startswith("ghz_session=")), "")
@@ -6297,7 +6304,7 @@ class Handler(BaseHTTPRequestHandler):
                 c.execute('INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)',(hashlib.sha256(token.encode()).hexdigest(),row['id'],int(time.time())+60*60*24*14))
                 write_audit(c,ctx,'login.succeeded','authentication',row['id'],request=self)
                 result={'user':customers.profile(c,dict(row)) if path=='/api/customer/login' else safe_user(row,c)}; c.commit()
-                return self.send_json(result,cookie=session_cookie(token))
+                return self.send_json(result,cookie=session_cookie(token,secure=self.request_is_https()))
         if path=="/api/logout":
             raw=self.headers.get('Cookie',''); token=next((p.strip().split('=',1)[1] for p in raw.split(';') if p.strip().startswith('ghz_session=')),'')
             with connect() as c:
