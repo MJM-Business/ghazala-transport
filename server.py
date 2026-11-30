@@ -3952,7 +3952,7 @@ def _route_notification_integrity_v20(c):
 
 
 def _jazan_branch_manager_login_v22(c):
-    """Create one dedicated Jazan branch manager test login on existing databases."""
+    """Create or repair the dedicated Jazan branch manager staging login."""
     branch=c.execute("SELECT id FROM branches WHERE code='JAZ-MAIN' AND is_active=1").fetchone()
     if not branch:
         return
@@ -3960,6 +3960,10 @@ def _jazan_branch_manager_login_v22(c):
     row=c.execute("SELECT id FROM users WHERE lower(username)=lower(?)",(username,)).fetchone()
     if row:
         user_id=row["id"]
+        c.execute("""UPDATE users
+                     SET display_name=?,role='manager',password_hash=?,is_active=1
+                     WHERE id=?""",
+                  ("Jazan Branch Manager",password_hash("GhazalaJazan2026!"),user_id))
     else:
         cur=c.execute("""INSERT INTO users(username,display_name,role,password_hash,is_active)
                          VALUES(?,?,?,?,1)""",
@@ -4175,6 +4179,7 @@ MIGRATIONS = (
     (25, "dedicated_pos_test_logins", _pos_test_logins_v25),
     (26, "pos_records_profile_persistence", _pos_records_profile_v26),
     (27, "pos_dispatch_tracking", _pos_dispatch_tracking_v27),
+    (28, "repair_jazan_branch_manager_login", _jazan_branch_manager_login_v22),
 )
 
 
@@ -4224,6 +4229,11 @@ def init_db():
         if pristine and (not disabled or disabled["value"] != "1"):
             _seed_pristine_demo(c)
             adopt_seed_scope(c)
+            # Account migrations run before pristine demo branches are seeded.
+            # Re-run branch-dependent staging bootstrap after the branches exist.
+            _jazan_branch_manager_login_v22(c)
+            _jeddah_hq_master_admin_v23(c)
+            _pos_test_logins_v25(c)
             c.execute("UPDATE app_settings SET value='demo_seeded',updated_at=CURRENT_TIMESTAMP WHERE key='bootstrap_mode'")
         # Existing databases are adopted as-is. Empty tables never trigger seeds.
         # Future schema changes belong in a new migration, never startup updates.
