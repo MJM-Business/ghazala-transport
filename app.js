@@ -381,7 +381,7 @@ function localize(root){window.GhazalaI18n.localize(root)}
 function changeLanguage(next){currentLang=window.LOCALES[next]?next:'ar';localStorage.setItem('ghz-language',currentLang);applyLanguage();localize(document.body);window.dispatchEvent(new CustomEvent('ghazala:languagechange',{detail:{language:currentLang}}))}
 async function api(url,opts={}){
   const r=await fetch(url,{
-    credentials:'same-origin',
+    credentials:'include',
     headers:{'Content-Type':'application/json',...(opts.headers||{})},
     ...opts
   });
@@ -390,6 +390,12 @@ async function api(url,opts={}){
   if(!r.ok){
     const error=Error(d.error||'تعذر إكمال الطلب');
     error.status=r.status;
+    if(r.status===401){
+      user=null;
+      shipments=[];
+      drivers=[];
+      rememberStaffPage('');
+    }
     throw error;
   }
   return d;
