@@ -201,20 +201,21 @@
 
   <!-- Customer login -->
   <template id="customerLoginTemplate">
-    <section class="customer-screen customer-auth-screen">
-      <div class="customer-auth-card">
-        <button type="button" class="customer-back-btn" data-customer-action="entry">←</button>
+    <section class="customer-screen customer-auth-screen customer-browser-app-login">
+      <div class="customer-auth-card customer-app-login-card">
+        <button type="button" class="customer-back-btn" data-customer-action="entry" aria-label="Back">←</button>
 
-        <div class="customer-auth-logo-wrap">
+        <div class="customer-app-login-mark">
           <img src="/ghazala-logo.png?v=2" class="customer-auth-logo" alt="Ghazala Transport">
         </div>
 
-        <div class="customer-auth-heading">
-          <h1>تسجيل الدخول</h1>
+        <div class="customer-auth-heading customer-app-login-heading">
+          <span class="customer-app-login-kicker">GHAZALA TRANSPORT</span>
+          <h1>بوابة العملاء</h1>
           <p>أدخل بيانات حسابك للوصول إلى بوابة العملاء</p>
         </div>
 
-        <form id="customerLoginForm" class="customer-form" autocomplete="on">
+        <form id="customerLoginForm" class="customer-form customer-app-login-form" autocomplete="on">
           <label class="customer-field">
             <span>البريد الإلكتروني / اسم المستخدم</span>
             <div class="customer-input-wrap">
@@ -250,9 +251,19 @@
             </div>
           </label>
 
-          <button type="submit" class="customer-primary-btn">تسجيل الدخول</button>
+          <label class="customer-app-remember">
+            <input type="checkbox" id="customerLoginRemember">
+            <span>Remember me</span>
+          </label>
 
-          <button type="button" class="customer-text-btn" data-customer-action="register">
+          <button type="submit" class="customer-primary-btn customer-app-login-submit">تسجيل الدخول</button>
+
+          <div class="customer-app-secure-note">
+            <span aria-hidden="true">◉</span>
+            <span>Secure customer access</span>
+          </div>
+
+          <button type="button" class="customer-text-btn customer-app-signup-link" data-customer-action="register">
             ليس لديك حساب؟ إنشاء حساب
           </button>
         </form>
