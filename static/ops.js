@@ -4864,25 +4864,34 @@ async function shareLabel(){
       opsTr('تعرفة موحدة تربط العميل وإنشاء الشحنة والفاتورة بنفس محرك التسعير'),
       canManage?`<button class="btn primary" type="button" data-pricing-add>＋ ${opsTr('إضافة حجم')}</button>`:''
     )}
-    <section class="pricing-hero-3d">
-      <div><span class="eyebrow">GHAZALA SMART PRICING</span><h2>${opsTr('اختر الحجم · احسب السعر · أنشئ الشحنة')}</h2><p>${opsTr('الأحجام والأسعار مستوردة من جدول غزالا وتدار مركزياً من هذه الصفحة.')}</p></div>
-      <div class="pricing-hero-cubes" aria-hidden="true"><span></span><span></span><span></span></div>
-    </section>
-    <div class="grid dashboard-grid">
-      <section class="card">
-        <div class="section-title" style="margin-top:0"><h2>${opsTr('حاسبة سعر الشحن')}</h2></div>
+
+    <div class="pricing-simple-summary">
+      <article><span>▦</span><div><small>${opsTr('كتالوج الأحجام والأسعار')}</small><b>${sizes.length}</b></div></article>
+      <article><span>ر.س</span><div><small>${opsTr('تعرفة احتياطية بدون أبعاد')}</small><b>${fmt(p.base_fee??65)} ${opsTr('ر.س')}</b></div></article>
+      <article><span>kg</span><div><small>${opsTr('الوزن المشمول (كجم)')}</small><b>${fmt(p.included_weight??1)}</b></div></article>
+      <article><span>%</span><div><small>${opsTr('ضريبة القيمة المضافة %')}</small><b>${fmt((p.vat_rate??.15)*100)}%</b></div></article>
+    </div>
+
+    <div class="pricing-simple-grid">
+      <section class="card pricing-simple-card">
+        <div class="section-title" style="margin-top:0">
+          <div><h2>${opsTr('حاسبة سعر الشحن')}</h2><p>${opsTr('اختر الحجم أو أدخل الأبعاد ليقترح النظام الحجم المناسب')}</p></div>
+        </div>
         <form id="pricingQuoteForm" class="form-grid">
           <label class="field"><span>${opsTr('الطول (سم)')}</span><input name="length_cm" type="number" min="0" step="0.1" value="30"></label>
           <label class="field"><span>${opsTr('العرض (سم)')}</span><input name="width_cm" type="number" min="0" step="0.1" value="20"></label>
           <label class="field"><span>${opsTr('الارتفاع (سم)')}</span><input name="height_cm" type="number" min="0" step="0.1" value="15"></label>
           <label class="field"><span>${opsTr('الوزن الإجمالي (كجم)')}</span><input name="weight" type="number" min="0.5" step="0.1" value="1"></label>
           <input type="hidden" name="pricing_size_code" value="">
-          <div class="field span-2"><div class="pricing-3d-grid compact customer-pricing-3d-grid management-pricing-outlet-grid" id="pricingQuote3DGrid">${pricing3DGrid('',true)}</div></div>
           <div class="field span-2" id="pricingQuoteResult"></div>
         </form>
       </section>
-      <section class="card">
-        <div class="section-title" style="margin-top:0"><h2>${opsTr('إعداد تعرفة النظام')}</h2>${canManage?'':`<span class="badge">${opsTr('قراءة فقط')}</span>`}</div>
+
+      <section class="card pricing-simple-card">
+        <div class="section-title" style="margin-top:0">
+          <h2>${opsTr('إعداد تعرفة النظام')}</h2>
+          ${canManage?'':`<span class="badge">${opsTr('قراءة فقط')}</span>`}
+        </div>
         ${canManage?`<form id="pricingSettingsForm" class="form-grid">
           <label class="field"><span>${opsTr('تعرفة احتياطية بدون أبعاد')}</span><input name="base_fee" type="number" min="0" step="0.01" value="${safe(p.base_fee??65)}"></label>
           <label class="field"><span>${opsTr('الوزن المشمول (كجم)')}</span><input name="included_weight" type="number" min="0" step="0.1" value="${safe(p.included_weight??1)}"></label>
@@ -4903,14 +4912,37 @@ async function shareLabel(){
         </div>`}
       </section>
     </div>
-    <div class="section-title"><div><h2>${opsTr('كتالوج الأحجام والأسعار')}</h2><p>${opsTr('كل بطاقة تمثل حجماً تقريبياً وسعراً أساسياً للشحن.')}</p></div><span class="badge">${sizes.length}</span></div>
-    <div class="pricing-admin-grid customer-pricing-3d-grid management-pricing-outlet-grid">
-      ${sizes.map(row=>`<article class="pricing-admin-card pricing-admin-outlet-wrap ${row.is_active===0?'is-disabled':''}">
-        ${pricing3DCard(row,'')}
-        <div class="pricing-admin-meta"><span>${row.manual_only?opsTr('اختيار يدوي فقط'):opsTr('اقتراح تلقائي')}</span><span>${row.is_active!==0?opsTr('نشط'):opsTr('غير نشط')}</span></div>
-        ${canManage?`<button class="btn light full" type="button" data-pricing-edit="${safe(row.id)}">${opsTr('تعديل الحجم والسعر')}</button>`:''}
-      </article>`).join('')}
-    </div>`;
+
+    <section class="card pricing-simple-catalog">
+      <div class="section-title" style="margin-top:0">
+        <div><h2>${opsTr('كتالوج الأحجام والأسعار')}</h2><p>${opsTr('كل بطاقة تمثل حجماً تقريبياً وسعراً أساسياً للشحن.')}</p></div>
+        <span class="badge">${sizes.length}</span>
+      </div>
+      <div class="table-wrap">
+        <table class="pricing-simple-table">
+          <thead>
+            <tr>
+              <th>${opsTr('رمز الحجم')}</th>
+              <th>${opsTr('الاسم الإنجليزي')}</th>
+              <th>${opsTr('الأبعاد التقريبية')}</th>
+              <th>${opsTr('السعر الأساسي')}</th>
+              <th>${opsTr('الحالة')}</th>
+              ${canManage?'<th></th>':''}
+            </tr>
+          </thead>
+          <tbody>
+            ${sizes.map(row=>`<tr class="${row.is_active===0?'is-disabled':''}">
+              <td><b class="pricing-code">${safe(row.code)}</b></td>
+              <td>${safe(pricingSizeLabel(row))}</td>
+              <td>${safe(row.length_cm)} × ${safe(row.width_cm)} × ${safe(row.height_cm)} cm</td>
+              <td><b>${fmt(row.base_fee||0)} ${opsTr('ر.س')}</b></td>
+              <td><span class="badge ${row.is_active!==0?'green':''}">${row.is_active!==0?opsTr('نشط'):opsTr('غير نشط')}</span></td>
+              ${canManage?`<td><button class="btn light small" type="button" data-pricing-edit="${safe(row.id)}">${opsTr('تعديل')}</button></td>`:''}
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </section>`;
   }
   window.createModal=createShipmentModal;
   window.linkCustomerAccountModal=linkCustomerAccountModal;
