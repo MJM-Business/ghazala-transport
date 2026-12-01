@@ -18,8 +18,9 @@ const initialStaffPage=readStaffPage();
 let page=initialStaffPage||'landing', shipments=[], drivers=[], users=[], user=null, query='', filter='الكل', tracking='', sidebarOpen=false;
 let currentLang=localStorage.getItem('ghz-language')||'ar';
 
-let customerMode=false;
-let customerPage='entry';
+const customerAppMode=window.location.pathname.replace(/\/+$/,'')==='/customer-app';
+let customerMode=customerAppMode;
+let customerPage=customerAppMode?'login':'entry';
 let customerProfile=null;
 let customerShipments=[];
 let customerTrackingResult=null;
@@ -474,6 +475,13 @@ async function load(){
     }
 
     if(user&&accessRole()!=='customer'&&!location.hash.startsWith('#track=')){
+      if(customerAppMode){
+        try{await api('/api/logout',{method:'POST',body:'{}'})}catch(_){}
+        user=null;
+        customerMode=true;
+        customerPage='login';
+        return render();
+      }
       const restoredPage=readStaffPage();
       if(restoredPage&&canPage(restoredPage)){
         page=restoredPage;
@@ -491,7 +499,10 @@ async function load(){
       customerNotifications=[];
       customerOffers=[];
       rememberStaffPage('');
-      if(!customerMode){
+      if(customerAppMode){
+        customerMode=true;
+        customerPage='login';
+      }else if(!customerMode){
         page=staffPortalRequested()?'business':(page==='business'?'business':'landing');
       }
       return render();
@@ -1243,6 +1254,14 @@ function staffPortalRequested(){
 }
 
 function closeCustomerPortal(){
+  if(customerAppMode){
+    customerMode=true;
+    customerTrackingResult=null;
+    customerPage=(user&&accessRole()==='customer')?'home':'login';
+    renderCustomerPortal();
+    window.scrollTo(0,0);
+    return;
+  }
   customerMode=false;
   customerTrackingResult=null;
   page='landing';
@@ -1452,6 +1471,16 @@ function wireCustomerLogin(){
         await customerRefresh();
         customerPage='home';
         toast(customerTranslate('Login successful.'));
+        renderCustomerPortal();
+        return;
+      }
+
+      if(customerAppMode){
+        try{await api('/api/logout',{method:'POST',body:'{}'})}catch(_){}
+        user=null;
+        customerMode=true;
+        customerPage='login';
+        toast('This application is for customer accounts only.');
         renderCustomerPortal();
         return;
       }
@@ -3121,8 +3150,8 @@ async function doLogout(){
   customerProfile=null;
   customerShipments=[];
   customerTrackingResult=null;
-  customerMode=false;
-  customerPage='entry';
+  customerMode=customerAppMode;
+  customerPage=customerAppMode?'login':'entry';
   page='landing';
   rememberStaffPage('');
   await load();
