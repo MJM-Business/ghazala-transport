@@ -15,7 +15,7 @@ import android.widget.Toast;
 
 public class MainActivity extends Activity {
     private static final String APP_URL =
-        "https://ghazala-transport-staging.onrender.com/customer-app/?source=android-v2";
+        "https://ghazala-transport-staging.onrender.com/customer-app/?source=android-v3&screen=login";
     private WebView webView;
     private ProgressBar progress;
 
@@ -65,6 +65,13 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 progress.setVisibility(View.GONE);
+                if (url != null && url.contains("/customer-app")) {
+                    view.clearHistory();
+                    view.postDelayed(() -> view.evaluateJavascript(
+                        "if(window.openCustomerLogin){window.openCustomerLogin();}",
+                        null
+                    ), 350);
+                }
             }
 
             @Override

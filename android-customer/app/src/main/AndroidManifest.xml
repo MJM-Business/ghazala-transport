@@ -5,6 +5,8 @@
   <application
       android:allowBackup="false"
       android:label="Ghazala"
+      android:icon="@drawable/ghazala_logo"
+      android:roundIcon="@drawable/ghazala_logo"
       android:theme="@style/AppTheme"
       android:usesCleartextTraffic="false">
     <activity
