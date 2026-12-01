@@ -15,7 +15,7 @@ import android.widget.Toast;
 
 public class MainActivity extends Activity {
     private static final String APP_URL =
-        "https://ghazala-transport-staging.onrender.com/customer-app/";
+        "https://ghazala-transport-staging.onrender.com/customer-app/?source=android-v2";
     private WebView webView;
     private ProgressBar progress;
 
