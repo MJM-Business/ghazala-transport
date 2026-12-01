@@ -658,7 +658,115 @@ async function deleteShipmentCard(awb){
 }
 
 function filtered(){return shipments.filter(s=>(filter==='الكل'||s.status===filter)&&(!query||[s.awb,s.recipient,s.phone,s.origin,s.destination].some(x=>String(x).includes(query))))}
-function home(){return `${head('KSA · مركز العمليات','مركز العمليات اللوجستية','إدارة الشحنات بين المدن والفروع',`<button class="btn primary" data-action="create">＋ إنشاء شحنة</button>`)}<div class="grid kpis">${kpi('الشحنات النشطة','1,420','زيادة 12% عن الشهر الماضي','▤')}${kpi('جاهزة للتسليم','215','مع 26 مندوباً','✓','positive')}${kpi('شحنات المسار','384','شبكة الفروع','⇄')}${kpi('تنبيهات لوجستية','04','تحتاج إلى متابعة فورية','⚠','negative')}</div><div class="grid dashboard-grid"><section><div class="dark-card"><div class="eyebrow" style="color:#e7c3a5">KSA · REGIONAL</div><h2>أهلاً بك في غزالا ترانسبورت</h2><p>مركز التشغيل الوطني للفروع والمسارات</p><div class="dark-kpis"><div><b>99.2%</b><span>الالتزام بالمواعيد</span></div><div><b>48</b><span>شحنة هذا اليوم</span></div><div><b>2</b><span>اتجاهاً على المسار</span></div></div></div><div class="section-title"><h2>الشحنات الأخيرة</h2><button class="link" data-page="shipments">عرض الكل ←</button></div><div class="shipment-list">${shipments.slice(0,4).map(shipmentCard).join('')}</div></section><aside><div class="card"><div class="section-title" style="margin-top:0"><h2>حالة العمليات</h2><span class="badge green">نشط</span></div><div class="summary-row"><span>قيد التوصيل</span><b>1,036</b></div><div class="summary-row"><span>في مراكز الفرز</span><b>246</b></div><div class="summary-row"><span>تأخير يحتاج متابعة</span><b class="negative">04</b></div><div class="summary-row"><span>تم التسليم اليوم</span><b class="positive">215</b></div><div style="margin:17px 0 6px;display:flex;justify-content:space-between;font-size:12px"><span>أداء التوصيل اليومي</span><b>94.6%</b></div><div class="progress"><span style="width:94.6%"></span></div></div><div class="card" style="margin-top:13px"><div class="section-title" style="margin-top:0"><h2>إجراءات سريعة</h2></div><div class="grid" style="grid-template-columns:1fr 1fr"><button class="btn light" data-action="create">＋ شحنة جديدة</button><button class="btn light" data-page="tracking">⌕ تتبع شحنة</button><button class="btn light" data-page="dispatch">⇄ إدارة الفروع</button><button class="btn light" data-page="analytics">▥ التقارير</button></div></div><div class="promo" style="margin-top:13px"><h3>شحنك يصل بثقة</h3><p>شبكة تشغيلية قابلة للتوسع في جميع الفروع.</p></div></aside></div>`}
+function home(){
+  const total=shipments.length;
+  const delivered=shipments.filter(s=>s.status==='تم الاستلام'||String(s.status||'').toLowerCase()==='delivered').length;
+  const inProgress=shipments.filter(s=>['قيد النقل','قيد التوصيل','جاهز للتسليم','تم الإرسال للتسليم'].includes(s.status)||['in transit','out for delivery','ready for delivery','dispatched for delivery'].includes(String(s.status||'').toLowerCase())).length;
+  const pending=Math.max(0,total-delivered-inProgress);
+  const delayed=shipments.filter(s=>s.status==='تأخير'||String(s.status||'').toLowerCase()==='delayed').length;
+  const amount=shipments.reduce((sum,s)=>sum+Number(s.price||s.total_price||s.cod||0),0);
+  const statusBars=[
+    {label:phrase('تم إنشاء الشحنة'),value:Math.max(0,total-inProgress-delivered-delayed)},
+    {label:phrase('قيد النقل'),value:shipments.filter(s=>s.status==='قيد النقل'||String(s.status||'').toLowerCase()==='in transit').length},
+    {label:phrase('جاهز للتسليم'),value:shipments.filter(s=>s.status==='جاهز للتسليم'||String(s.status||'').toLowerCase()==='ready for delivery').length},
+    {label:phrase('تم الاستلام'),value:delivered},
+    {label:phrase('تأخير'),value:delayed}
+  ];
+  const maxBar=Math.max(1,...statusBars.map(x=>x.value));
+  const recent=shipments.slice(0,5);
+  return `
+    <div class="simple-admin-dashboard">
+      <div class="simple-dash-head">
+        <div>
+          <div class="eyebrow">GHAZALA TRANSPORT</div>
+          <h1>${phrase('لوحة التحكم')}</h1>
+          <p>${phrase('نظرة سريعة على الشحنات والعمليات اليومية')}</p>
+        </div>
+        <button class="btn light" data-action="refresh">↻ ${phrase('تحديث')}</button>
+      </div>
+
+      <div class="simple-stat-grid">
+        <article class="simple-stat">
+          <span class="simple-stat-icon">▤</span>
+          <div><small>${phrase('إجمالي الشحنات')}</small><strong>${total}</strong></div>
+        </article>
+        <article class="simple-stat">
+          <span class="simple-stat-icon green">✓</span>
+          <div><small>${phrase('تم الاستلام')}</small><strong>${delivered}</strong></div>
+        </article>
+        <article class="simple-stat">
+          <span class="simple-stat-icon blue">⇄</span>
+          <div><small>${phrase('قيد النقل')}</small><strong>${inProgress}</strong></div>
+        </article>
+        <article class="simple-stat">
+          <span class="simple-stat-icon amber">◷</span>
+          <div><small>${phrase('قيد الانتظار')}</small><strong>${pending}</strong></div>
+        </article>
+      </div>
+
+      <div class="simple-chart-grid">
+        <section class="simple-panel">
+          <div class="simple-panel-title"><h2>${phrase('نظرة عامة على الشحنات')}</h2><span>${total} Total</span></div>
+          <div class="simple-bars">
+            ${statusBars.map(x=>`<div class="simple-bar-item"><div class="simple-bar-track"><i style="height:${Math.max(8,(x.value/maxBar)*100)}%"></i></div><b>${x.value}</b><span>${esc(x.label)}</span></div>`).join('')}
+          </div>
+        </section>
+
+        <section class="simple-panel">
+          <div class="simple-panel-title"><h2>${phrase('أداء العمليات')}</h2><span>${money(amount)}</span></div>
+          <div class="simple-progress-list">
+            ${[
+              [phrase('تم الاستلام'),delivered,total,'green'],
+              [phrase('قيد النقل'),inProgress,total,'blue'],
+              [phrase('تحتاج متابعة'),delayed,total,'red']
+            ].map(r=>`<div class="simple-progress-row"><div><span>${esc(r[0])}</span><b>${r[1]}</b></div><div class="simple-progress"><i class="${r[3]}" style="width:${total?Math.round((r[1]/total)*100):0}%"></i></div></div>`).join('')}
+          </div>
+        </section>
+      </div>
+
+      <div class="simple-lower-grid">
+        <section class="simple-panel simple-recent">
+          <div class="simple-panel-title">
+            <h2>${phrase('الشحنات الأخيرة')}</h2>
+            <button class="link" data-page="shipments">${phrase('عرض الكل')} ←</button>
+          </div>
+          <div class="table-wrap">
+            <table class="simple-table">
+              <thead><tr><th>AWB</th><th>${phrase('المستلم')}</th><th>${phrase('المسار')}</th><th>${phrase('الحالة')}</th><th>${phrase('التاريخ')}</th></tr></thead>
+              <tbody>
+                ${recent.map(s=>`<tr>
+                  <td><b class="simple-awb">${esc(s.awb||'—')}</b></td>
+                  <td>${esc(s.recipient||s.receiver_name||'—')}</td>
+                  <td>${esc(phrase(s.origin||'—'))} → ${esc(phrase(s.destination||'—'))}</td>
+                  <td>${badge(s.status||'—')}</td>
+                  <td>${esc(String(s.created_at||s.date||'—').slice(0,10))}</td>
+                </tr>`).join('')||`<tr><td colspan="5" class="empty">${phrase('لا توجد شحنات بعد')}</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <aside class="simple-side-stack">
+          <section class="simple-panel">
+            <div class="simple-panel-title"><h2>${phrase('إجراءات سريعة')}</h2></div>
+            <div class="simple-actions">
+              <button class="simple-action primary" data-action="create">＋ ${phrase('إنشاء شحنة')}</button>
+              <button class="simple-action" data-page="tracking">⌕ ${phrase('تتبع شحنة')}</button>
+              <button class="simple-action" data-page="analytics">▥ ${phrase('التقارير')}</button>
+              <button class="simple-action" data-page="dispatch">⇄ ${phrase('إدارة الفروع')}</button>
+            </div>
+          </section>
+
+          <section class="simple-panel">
+            <div class="simple-panel-title"><h2>${phrase('آخر التحديثات')}</h2></div>
+            <div class="simple-notices">
+              ${recent.slice(0,3).map(s=>`<div class="simple-notice"><span>▣</span><div><b>${esc(s.awb||'Shipment')}</b><small>${esc(phrase(s.status||'—'))} · ${esc(s.recipient||'')}</small></div></div>`).join('')||`<div class="empty">${phrase('لا توجد شحنات بعد')}</div>`}
+            </div>
+          </section>
+        </aside>
+      </div>
+    </div>`;
+}
 function shipmentsPage(){const canManage=hasPermission('shipments.create');const actions=`${canManage?'<button class="btn primary" data-action="create">＋ شحنة جديدة</button>':''}${hasPermission('demo.reset')?'<button class="btn danger small" data-action="reset-demo">حذف سجلات العرض فقط</button>':''}`;return `${head('العمليات اليومية','إدارة الشحنات','تابع حالة الشحنات وحدّث بياناتها في مكان واحد',actions)}<div class="grid kpis">${kpi('إجمالي الشحنات',shipments.length,'في قاعدة البيانات','▤')}${kpi('قيد النقل',shipments.filter(s=>s.status==='قيد النقل'||s.status==='قيد التوصيل').length,'تتحرك بين المدن','⇄')}${kpi('تم الاستلام',shipments.filter(s=>s.status==='تم الاستلام').length,'اكتمل التسليم','✓','positive')}${kpi('تحتاج متابعة',shipments.filter(s=>s.status==='تأخير').length,'حالات متأخرة','⚠','negative')}</div><div class="toolbar"><label class="search">⌕ <input id="shipSearch" placeholder="ابحث برقم الشحنة أو اسم المستلم..." value="${esc(query)}"></label>${canManage?'<button class="btn accent" data-action="create">＋ إنشاء شحنة</button>':''}</div><div class="tabs">${['الكل','تم إنشاء الشحنة','قيد النقل','جاهز للتسليم','قيد التوصيل','تم الاستلام','تأخير'].map(t=>`<button class="tab ${filter===t?'active':''}" data-filter="${t}">${t}${t==='الكل'?` (${shipments.length})`:''}</button>`).join('')}</div><div class="shipment-grid">${filtered().map(shipmentCard).join('')||'<div class="card empty">لا توجد شحنات مطابقة للبحث</div>'}</div>`}
 function trackingPage(){const numbers=[...new Set(tracking.split(/[\s,;]+/).map(x=>x.trim().toLowerCase()).filter(Boolean))];const found=numbers.map(n=>shipments.find(x=>x.awb.toLowerCase()===n)).filter(Boolean);const missing=numbers.filter(n=>!shipments.some(x=>x.awb.toLowerCase()===n));const results=found.map(s=>`<div class="section-title"><h2>${phrase('نتيجة التتبع')} · <span class="awb">${esc(s.awb)}</span></h2></div>${shipmentCard(s)}<div class="card" style="margin-top:14px"><div class="section-title" style="margin-top:0"><h2>${phrase('سجل محطات الرحلة')}</h2>${badge(s.status)}</div><div class="timeline">${(s.events||[]).map(ev=>`<div class="timeline-row"><div class="timeline-dot">✓</div><div class="timeline-text"><b>${esc(phrase(ev.stage||ev.status))}</b><small>${esc(phrase(ev.status))} · ${esc(phrase(ev.location||s.origin))} · ${esc(ev.created_at||'')}</small></div></div>`).join('')||`<div class="timeline-row"><div class="timeline-dot">•</div><div class="timeline-text"><b>${esc(phrase(s.status))}</b><small>${esc(phrase(s.stage))}</small></div></div>`}</div></div>`).join('');const notFound=missing.map(n=>`<div class="card empty">${phrase('لا توجد شحنة مطابقة لرقم البوليصة:')} <b class="awb">${esc(n)}</b></div>`).join('');return `${head('خدمة العملاء','تتبع الشحنات','أدخل رقم بوليصة واحداً أو أكثر مفصولاً بفاصلة أو مسافة')}<div class="dark-card"><div style="font-size:11px;color:#d6b393">AWB TRACKER · KSA 24/7</div><h2 style="margin-top:7px">تتبع شحنتك خطوة بخطوة</h2><p>استخدم رقم البوليصة الموجود في رسالة تأكيد الشحن.</p><form id="trackForm" class="tracking-input"><input name="awb" value="${esc(tracking)}" placeholder="GHZ-000125, GHZ-000139" aria-label="رقم البوليصة"><button class="btn accent">⌕ تتبع الشحنة</button></form></div>${tracking?`${results}${notFound}`:''}<div class="section-title"><h2>الشحنات النشطة</h2></div><div class="shipment-grid">${shipments.slice(0,4).map(shipmentCard).join('')}</div>`}
 function dispatchPage(){return `${head('المركز الإقليمي · KSA','إدارة الفروع والتوزيع','إدارة الشحنات بين المدن والفروع في الاتجاهين',`<button class="btn primary" data-action="route">⇄ جدولة رحلة</button>`)}<div class="grid kpis">${kpi('الشحنات النشطة','1,420','+12% هذا الشهر','▤')}${kpi('شحنات المسار','384','شبكة الفروع','⇄')}${kpi('جاهزة للتسليم','215','26 مندوباً','✓','positive')}${kpi('تأخير لوجستي','04','معالجة فورية','⚠','negative')}</div><div class="dark-card"><div style="display:flex;justify-content:space-between;align-items:center"><div><span class="badge">رحلة مجدولة</span><h2 style="margin-top:10px">ترحيل شحنات بين الفروع</h2></div><span style="font-size:32px">⇄</span></div><p>مسار النقل: شبكة الفروع</p><div class="dark-kpis"><div><b>35</b><span>طرداً في الرحلة</span></div><div><b>4921</b><span>مركبة النقل</span></div><div><b>14:30</b><span>موعد الانطلاق</span></div></div><button class="btn accent" style="margin-top:14px" data-action="route">⌗ مسح طرود الرحلة (Batch)</button></div><div class="section-title"><h2>الشحنات الواردة والصادرة</h2></div><div class="shipment-grid">${shipments.map(shipmentCard).join('')}</div>`}
