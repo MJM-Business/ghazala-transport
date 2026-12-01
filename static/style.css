@@ -8795,3 +8795,32 @@ body.guest .ghz-install-close{position:absolute;top:-10px;right:-8px;width:28px;
   .ghz-apk-prompt-card img{width:48px;height:48px}
   .ghz-apk-download{grid-column:1/-1;width:100%;margin-top:4px}
 }
+
+
+/* Simple Ghazala admin dashboard */
+.simple-admin-dashboard{display:grid;gap:18px}
+.simple-dash-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.simple-dash-head h1{margin:0 0 5px;font-size:30px;line-height:1.1;color:var(--ink)}
+.simple-dash-head p{margin:0;color:var(--muted)}
+.simple-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.simple-stat{background:#fff;border:1px solid #e7edf4;border-radius:16px;padding:18px;display:flex;align-items:center;gap:14px;box-shadow:0 5px 18px rgba(13,30,51,.05)}
+.simple-stat-icon{width:50px;height:50px;border-radius:14px;background:#eaf3ff;color:#1370d8;display:grid;place-items:center;font-size:23px;font-weight:800}
+.simple-stat-icon.green{background:#eaf9f4;color:#0f9f73}.simple-stat-icon.blue{background:#edf4ff;color:#2f7ce0}.simple-stat-icon.amber{background:#fff6df;color:#d99100}
+.simple-stat small{display:block;color:#64748b;font-size:12px;margin-bottom:4px}.simple-stat strong{display:block;font-size:28px;color:#0c1829}
+.simple-chart-grid{display:grid;grid-template-columns:1.15fr 1fr;gap:16px}
+.simple-lower-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(260px,.65fr);gap:16px}
+.simple-panel{background:#fff;border:1px solid #e7edf4;border-radius:16px;padding:18px;box-shadow:0 5px 18px rgba(13,30,51,.05)}
+.simple-panel-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.simple-panel-title h2{margin:0;font-size:18px;color:var(--ink)}.simple-panel-title span{font-size:11px;color:#7b8797}
+.simple-bars{height:230px;display:grid;grid-template-columns:repeat(5,1fr);gap:16px;align-items:end;padding:10px 4px 0;border-bottom:1px solid #dbe3ec}
+.simple-bar-item{height:100%;display:grid;grid-template-rows:1fr auto auto;gap:5px;text-align:center;min-width:0}.simple-bar-track{display:flex;align-items:end;justify-content:center;min-height:0}.simple-bar-track i{display:block;width:min(48px,70%);background:linear-gradient(180deg,#6fb0ff,#2d7fde);border-radius:8px 8px 0 0;min-height:8px}.simple-bar-item b{font-size:12px}.simple-bar-item span{font-size:10px;color:#7b8797;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.simple-progress-list{display:grid;gap:20px;padding-top:6px}.simple-progress-row>div:first-child{display:flex;justify-content:space-between;margin-bottom:8px;font-size:12px}.simple-progress{height:12px;border-radius:20px;background:#edf2f7;overflow:hidden}.simple-progress i{display:block;height:100%;background:#2f7ce0;border-radius:20px}.simple-progress i.green{background:#14a87b}.simple-progress i.red{background:#ef5b5b}
+.simple-table{width:100%;border-collapse:collapse;min-width:720px}.simple-table th,.simple-table td{padding:12px 10px;border-bottom:1px solid #edf2f7;text-align:start;font-size:12px}.simple-table th{background:#f6f9fc;color:#5d6b7d;font-weight:700}.simple-table tr:last-child td{border-bottom:0}.simple-awb{font-family:'JetBrains Mono',monospace;color:#0d1e33}
+.simple-side-stack{display:grid;gap:16px;align-content:start}.simple-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}.simple-action{border:1px solid #dce5ef;background:#f8fbff;color:#17304e;border-radius:12px;padding:13px 10px;font-weight:700}.simple-action.primary{background:#e8f3ff;border-color:#cfe5ff;color:#176dc5}.simple-action:hover{transform:translateY(-1px)}
+.simple-notices{display:grid;gap:12px}.simple-notice{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid #eef2f6}.simple-notice:last-child{border-bottom:0}.simple-notice>span{width:36px;height:36px;border-radius:11px;background:#edf4ff;color:#2f7ce0;display:grid;place-items:center}.simple-notice b{display:block;font-size:12px}.simple-notice small{display:block;color:#7b8797;font-size:10px;margin-top:3px}
+
+/* Simpler dark operations navigation, inspired by the selected reference */
+.sidebar{background:linear-gradient(180deg,#0d3555 0%,#0b2d49 100%);border-color:#0a2942;box-shadow:none}
+.side-label{color:#a9c2d8}.nav-item{color:#d9e6f1}.nav-item .nav-icon{color:#c3d7e8}.nav-item:hover{background:rgba(255,255,255,.08);color:#fff;transform:none}.nav-item:hover .nav-icon{color:#fff}.nav-item.active{background:linear-gradient(135deg,#1594d0,#2aa8e3);color:#fff;box-shadow:none}.side-bottom{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.12);color:#d9e6f1}.side-bottom small{color:#9fb8cc}
+@media(max-width:1100px){.simple-stat-grid{grid-template-columns:repeat(2,1fr)}.simple-chart-grid,.simple-lower-grid{grid-template-columns:1fr}}
+@media(max-width:700px){.simple-stat-grid{grid-template-columns:1fr 1fr}.simple-actions{grid-template-columns:1fr}.simple-dash-head{align-items:center}.simple-dash-head h1{font-size:25px}.simple-bars{gap:8px;height:190px}.simple-stat{padding:14px}.simple-stat strong{font-size:23px}}
