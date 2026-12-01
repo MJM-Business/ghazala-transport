@@ -1123,11 +1123,6 @@
               <div class="ops-receipt-row compact"><input name="sender_name" required autocomplete="name"><span>${opsTr('اسم المرسل')}</span></div>
               <div class="ops-receipt-row compact"><input name="sender_phone" type="tel" required autocomplete="tel"><span>${opsTr('جوال المرسل')}</span></div>
             </div>
-            <div class="ops-receipt-split">
-              <div class="ops-receipt-row compact"><input name="sender_id" required inputmode="numeric"><span>${opsTr('هوية المرسل')}</span></div>
-              <div class="ops-receipt-row compact"><input name="recipient_id" required inputmode="numeric"><span>${opsTr('هوية المستلم')}</span></div>
-            </div>
-            <div class="ops-receipt-row"><textarea name="sender_address" required></textarea><span>${opsTr('عنوان المرسل')}</span></div>
 
             <div class="ops-receipt-split">
               <div class="ops-receipt-row compact"><select name="origin" required>${cityOptionMarkup(originDefault)}</select><span>${opsTr('من مدينة')}</span></div>
