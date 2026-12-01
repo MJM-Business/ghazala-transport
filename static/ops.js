@@ -1135,10 +1135,6 @@
 
             ${hasPermission('shipments.edit')?`<div class="ops-receipt-row"><select name="customer_user_id">${customerAccountOptionMarkup(customerAccounts)}</select><span>${safe(clt('account'))}</span></div>`:''}
 
-            <div id="codField" class="ops-receipt-row">
-              <input name="cod" type="number" min="0.01" step="0.01" value="">
-              <span>${opsTr('مبلغ التحصيل')}</span>
-            </div>
             <div id="companyField" hidden><input type="hidden" name="company_account" value=""></div>
 
             <input type="hidden" name="package_type" value="طرد تجاري سريع">
@@ -1161,10 +1157,6 @@
               </ul>
             </section>
 
-            <div class="ops-receipt-signatures">
-              <label><b>${opsTr('اسم المستلم')}</b><input name="receipt_receiver_name"></label>
-              <label><b>${opsTr('التوقيع')}</b><input name="receipt_signature"></label>
-            </div>
 
             <div class="ops-receipt-actions">
               <button class="btn light" type="button" data-close>${opsTr('إلغاء')}</button>
@@ -1182,8 +1174,6 @@
     const syncPaymentFields=()=>{
       const method=String(new FormData(f).get('payment_method')||'cod');
       const cod=method==='cod';
-      $('#codField').hidden=!cod;
-      f.elements.cod.required=cod;
       refreshQuote($('#modalRoot'));
     };
     f.querySelectorAll('[name="payment_method"]').forEach(el=>el.onchange=syncPaymentFields);
@@ -1207,8 +1197,6 @@
         return null;
       }
       const data=Object.fromEntries(new FormData(f));
-      delete data.receipt_receiver_name;
-      delete data.receipt_signature;
       data.driver_id=data.driver_id||null;
       if(Object.prototype.hasOwnProperty.call(data,'customer_user_id')){
         const owner=String(data.customer_user_id||'').trim();
