@@ -1,0 +1,52 @@
+name: Build Ghazala Customer APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - staging-cloud
+      - full-improvement-checklist
+    paths:
+      - 'android-customer/**'
+      - '.github/workflows/build-customer-apk.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.2.1'
+
+      - name: Build customer APK
+        working-directory: android-customer
+        run: gradle :app:assembleDebug
+
+      - name: Prepare APK
+        run: cp android-customer/app/build/outputs/apk/debug/app-debug.apk ghazala-customer.apk
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ghazala-customer-apk
+          path: ghazala-customer.apk
+
+      - name: Publish stable customer download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete customer-latest --cleanup-tag --yes --repo "${{ github.repository }}" || true
+          gh release create customer-latest ghazala-customer.apk             --repo "${{ github.repository }}"             --title "Ghazala Customer App"             --notes "Dedicated Ghazala customer Android application."
