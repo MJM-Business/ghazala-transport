@@ -5455,7 +5455,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
             static=ROOT/'static'
-            static_path='index.html' if path=='/' else ('pos.html' if path in ('/pos','/pos/') else ('app-download.html' if path in ('/app','/app/') else ('customer-app.html' if path in ('/customer-app','/customer-app/') else path.lstrip('/'))))
+            static_path='index.html' if path=='/' else ('pos.html' if path in ('/pos','/pos/') else ('app-download.html' if path in ('/app','/app/') else ('customer-app.html' if path in ('/customer-app','/customer-app/','/preview/customer-app','/preview/customer-app/') else path.lstrip('/'))))
             file=static/static_path
             if not file.resolve().is_relative_to(static.resolve()) or not file.is_file(): return self.send_error(404)
             data=file.read_bytes(); mime={'.html':'text/html','.css':'text/css','.js':'text/javascript','.webmanifest':'application/manifest+json','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.svg':'image/svg+xml'}.get(file.suffix,'application/octet-stream')
