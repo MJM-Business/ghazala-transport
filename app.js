@@ -18,7 +18,10 @@ const initialStaffPage=readStaffPage();
 let page=initialStaffPage||'landing', shipments=[], drivers=[], users=[], user=null, query='', filter='الكل', tracking='', sidebarOpen=false;
 let currentLang=localStorage.getItem('ghz-language')||'ar';
 
-const customerAppMode=window.location.pathname.replace(/\/+$/,'')==='/customer-app';
+const customerAppMode=
+  window.location.pathname.replace(/\/+$/,'')==='/customer-app' ||
+  /GhazalaCustomer\/\d+/i.test(navigator.userAgent||'') ||
+  new URLSearchParams(window.location.search).get('source')?.startsWith('android');
 let customerMode=customerAppMode;
 let customerPage=customerAppMode?'login':'entry';
 let customerProfile=null;
@@ -1312,7 +1315,7 @@ function renderCustomerPortal(){
 
   const loggedIn=!!user&&accessRole()==='customer';
   if(loggedIn&&['entry','login','register'].includes(customerPage))customerPage='home';
-  if(!loggedIn&&['home','shipments','create','account','support'].includes(customerPage))customerPage='entry';
+  if(!loggedIn&&['home','shipments','create','account','support'].includes(customerPage))customerPage=customerAppMode?'login':'entry';
 
   const templates={
     entry:'customerEntryTemplate',
