@@ -8748,3 +8748,50 @@ body.guest .ghz-install-close{position:absolute;top:-10px;right:-8px;width:28px;
     height:88px;
   }
 }
+
+
+/* Ghazala Customer APK browser prompt */
+.ghz-apk-prompt[hidden]{display:none!important}
+.ghz-apk-prompt{
+  position:fixed;
+  inset:auto 18px 18px auto;
+  z-index:9999;
+  width:min(440px,calc(100vw - 36px));
+}
+.ghz-apk-prompt-card{
+  position:relative;
+  display:grid;
+  grid-template-columns:54px minmax(0,1fr) auto;
+  align-items:center;
+  gap:13px;
+  padding:15px 48px 15px 15px;
+  border:1px solid rgba(13,30,51,.10);
+  border-radius:20px;
+  background:rgba(255,255,255,.98);
+  box-shadow:0 18px 46px rgba(13,30,51,.18);
+  backdrop-filter:blur(14px);
+}
+.ghz-apk-prompt-card img{
+  width:54px;height:54px;object-fit:contain;border-radius:50%;
+}
+.ghz-apk-copy{display:grid;gap:4px}
+.ghz-apk-copy strong{color:#0d1e33;font-size:14px}
+.ghz-apk-copy span{color:#6b7789;font-size:11px;line-height:1.45}
+.ghz-apk-download{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:40px;padding:0 13px;border-radius:11px;
+  background:linear-gradient(135deg,#ff7428,#ef5711);
+  color:#fff;text-decoration:none;font-size:12px;font-weight:800;
+  white-space:nowrap;box-shadow:0 8px 18px rgba(239,87,17,.24)
+}
+.ghz-apk-close{
+  position:absolute;top:8px;right:9px;width:28px;height:28px;
+  border:0;border-radius:50%;background:#f2f5f8;color:#324154;
+  font-size:19px;line-height:1;cursor:pointer
+}
+@media(max-width:640px){
+  .ghz-apk-prompt{left:12px;right:12px;bottom:12px;width:auto}
+  .ghz-apk-prompt-card{grid-template-columns:48px minmax(0,1fr);padding:14px 42px 14px 14px}
+  .ghz-apk-prompt-card img{width:48px;height:48px}
+  .ghz-apk-download{grid-column:1/-1;width:100%;margin-top:4px}
+}
