@@ -4705,15 +4705,6 @@ async function shareLabel(){
           <label class="field"><span>${opsTr('الارتفاع (سم)')}</span><input name="height_cm" type="number" min="0" step="0.1" value="15"></label>
           <label class="field"><span>${opsTr('الوزن الإجمالي (كجم)')}</span><input name="weight" type="number" min="0.5" step="0.1" value="1"></label>
           <input type="hidden" name="pricing_size_code" value="">
-          <div class="field span-2">
-            <div class="pricing-compact-choices" id="pricingQuote3DGrid">
-              ${sizes.filter(row=>row.is_active!==0).map(row=>`<button type="button" class="pricing-compact-choice" data-pricing-size="${safe(row.code)}">
-                <b>${safe(row.code)}</b>
-                <span>${safe(pricingSizeLabel(row))}</span>
-                <strong>${fmt(row.base_fee||0)} ${opsTr('ر.س')}</strong>
-              </button>`).join('')}
-            </div>
-          </div>
           <div class="field span-2" id="pricingQuoteResult"></div>
         </form>
       </section>
