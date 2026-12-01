@@ -892,6 +892,38 @@
     </section>
   </template>
 
+
+  <div id="ghzApkPrompt" class="ghz-apk-prompt" hidden>
+    <div class="ghz-apk-prompt-card">
+      <button type="button" class="ghz-apk-close" id="ghzApkClose" aria-label="Close">×</button>
+      <img src="/ghazala-logo.png?v=2" alt="Ghazala Transport">
+      <div class="ghz-apk-copy">
+        <strong>Download Ghazala Customer App</strong>
+        <span>Install the Android app for direct customer login, tracking and shipment access.</span>
+      </div>
+      <a class="ghz-apk-download" id="ghzApkDownload" href="/download/ghazala-customer.apk">Download APK</a>
+    </div>
+  </div>
+
+  <script>
+    (function(){
+      const prompt=document.getElementById('ghzApkPrompt');
+      const close=document.getElementById('ghzApkClose');
+      if(!prompt||!close)return;
+      let dismissed=false;
+      try{dismissed=sessionStorage.getItem('ghz-apk-prompt-dismissed')==='1'}catch(_){}
+      const android=/Android/i.test(navigator.userAgent||'');
+      if(!dismissed){
+        prompt.hidden=false;
+        if(!android)prompt.classList.add('ghz-apk-desktop');
+      }
+      close.addEventListener('click',function(){
+        prompt.hidden=true;
+        try{sessionStorage.setItem('ghz-apk-prompt-dismissed','1')}catch(_){}
+      });
+    })();
+  </script>
+
   <div id="modalRoot"></div>
   <div id="toastRoot" aria-live="polite"></div>
 
