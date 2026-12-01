@@ -4749,13 +4749,6 @@ async function shareLabel(){
       if(delivered){
         $('[data-reassign]',card)?.remove();
         $('[data-status]',card)?.remove();
-        if(hasPermission('pod.read')&&!$('[data-pod-view]',row)){
-          const proofButton=document.createElement('button');
-          proofButton.className='btn accent small ops-view-pod';
-          proofButton.dataset.podView=awb;
-          proofButton.textContent=`✓ ${ct('viewPod')}`;
-          row.appendChild(proofButton);
-        }
       }
       if(!$('.ops-waybill',card)){const b=document.createElement('button');b.className='btn light small ops-waybill';b.textContent=`▤ ${opsTr('بوليصة الشحن')}`;b.onclick=()=>showWaybill(awb);row.appendChild(b)}if(page!=='shipments'&&!$('.ops-documents',card)){const d=document.createElement('button');d.className='btn light small ops-documents';d.textContent=`▦ ${dt('documents')}`;d.onclick=()=>openShipmentDocuments(awb);row.appendChild(d)}if(page==='shipments')$('.ops-documents',card)?.remove();const meta=$('.record-meta',card);if(meta&&!$('.ops-pay-state',meta)){const p=document.createElement('span');p.className='ops-pay-state';const method=s.payment_method==='cod'?opsTr('الدفع عند الاستلام COD'):s.payment_method==='company'?opsTr('حساب الشركات المتعاقدة'):opsTr('يدفع المرسل');p.textContent=`${opsTr('حالة الدفع')}: ${method} · ${opsTr(s.payment_status||'غير مدفوع')}`;meta.appendChild(p)}if(hasPermission('shipments.payment')&&['sender','company'].includes(s.payment_method)&&(!['مدفوع'].includes(s.payment_status)||isCustomerBooking(s))&&!$('[data-payment-awb]',row)){const p=document.createElement('button');p.className='btn light small';p.dataset.paymentAwb=awb;p.textContent=`✓ ${pt('button')}`;row.appendChild(p)}if(isCustomerBooking(s)&&!$('.ops-customer-booking-badge',card)){const top=$('.shipment-top',card);if(top){const badge=document.createElement('span');badge.className='badge blue ops-customer-booking-badge';badge.textContent=opsTr('حجز عميل');top.insertBefore(badge,top.querySelector('.push')||null)}}if(s.customer_user_id&&meta&&!$('.ops-customer-owner',meta)){const owner=document.createElement('span');owner.className='ops-customer-owner';owner.innerHTML=`${safe(clt('account'))}: <b>${safe(s.customer_account_name||s.customer_account_username||('#'+s.customer_user_id))}</b>${s.customer_account_mobile?` · ${safe(s.customer_account_mobile)}`:''}`;meta.appendChild(owner)}if(page!=='shipments'&&hasPermission('shipments.edit')&&!s.customer_user_id&&!$('[data-link-customer]',row)){const link=document.createElement('button');link.className='btn light small';link.dataset.linkCustomer=awb;link.textContent=`♙ ${clt('link')}`;row.appendChild(link)}if(page==='shipments')$('[data-link-customer]',row)?.remove()});
     ['landingTrackForm','publicTrackForm'].forEach(id=>{const f=$('#'+id);if(f&&!f.dataset.bound){f.dataset.bound='1';f.onsubmit=e=>{e.preventDefault();tracking=[...new Set(String(new FormData(f).get('awb')||'').split(/[\s,;]+/).map(value=>value.trim().toUpperCase()).filter(Boolean))].join(', ');if(!tracking)return;const hash='#track='+encodeURIComponent(tracking);history.replaceState(null,'',location.pathname+location.search+hash);f.dataset.autoTrackHash=hash;return searchPublic(tracking,$('#'+(id==='landingTrackForm'?'landingTrackResult':'publicTrackResult')))}}});
@@ -4768,7 +4761,6 @@ async function shareLabel(){
     $$('[data-delivery-fail]',app).forEach(button=>button.onclick=()=>failDeliveryAttemptModal(button.dataset.deliveryFail));
     $$('[data-delivery-history]',app).forEach(button=>button.onclick=()=>deliveryAttemptHistoryModal(button.dataset.deliveryHistory));
     $$('[data-delivery-pod]',app).forEach(button=>button.onclick=()=>selectPodShipment(button.dataset.deliveryPod));
-    $$('[data-pod-view]',app).forEach(button=>button.onclick=()=>openSavedPodModal(button.dataset.podView));
     $$('[data-pickup-action]',app).forEach(button=>button.onclick=()=>pickupActionModal(button.dataset.pickupNumber,button.dataset.pickupAction));
     $$('[data-payment-awb]',app).forEach(b=>b.onclick=()=>openPaymentLedger(b.dataset.paymentAwb));
     $$('[data-link-customer]',app).forEach(b=>b.onclick=()=>linkCustomerAccountModal(b.dataset.linkCustomer));
@@ -4954,8 +4946,6 @@ async function shareLabel(){
   window.staffPage=staffLivePage;
   window.analyticsPage=managementReportsPage;
   window.trackingPage=trackingWithPublic;
-  window.proofPage=proofLive;
-  window.openDeliveryProof=function(awb){if(!requirePermission('pod.read'))return;page='proof';window.render();requestAnimationFrame(()=>{const select=$('#proofAwb');if(!select||![...select.options].some(option=>option.value===awb))return toast(opsTr('لم نعثر على الشحنة'));select.value=awb;select.dispatchEvent(new Event('change',{bubbles:true}));$('.ops-pod-card')?.scrollIntoView({behavior:'smooth',block:'start'})})};
   window.landingPage=landingWithTracker;
   window.pricingPage=pricingLive;
   function actionFailure(type,err){console.error(`Action ${type} failed`,err);if($('#routeLoading'))closeModal();toast(opsTr('تعذر فتح الإجراء. أعد تحميل الصفحة وحاول مرة أخرى.'))}
