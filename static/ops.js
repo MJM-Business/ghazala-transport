@@ -1297,8 +1297,6 @@
         const awb=await ensureReceiptShipment();
         if(!awb)return;
         if(action==='print'){
-          await showWaybill(awb);
-          await new Promise(resolve=>setTimeout(resolve,350));
           await triggerWaybillParentPrint(awb);
           return;
         }
@@ -3335,40 +3333,47 @@ async function shareLabel(){
 
   async function triggerWaybillParentPrint(awb){
     try{
-      await documentPost(`/api/shipments/${encodeURIComponent(awb)}/waybill/print`);
-      const frame=document.querySelector('#documentFrame');
-      let printed=false;
-      if(isPosDevice()){
+      try{await documentPost(`/api/shipments/${encodeURIComponent(awb)}/waybill/print`)}catch(_){}
+      const {blob}=await fetchDocumentBlob(
+        `/api/shipments/${encodeURIComponent(awb)}/waybill/pdf`
+      );
+      const href=URL.createObjectURL(blob);
+
+      // Browser printing: load the server-generated PDF, which already contains
+      // the QR and barcode, instead of rebuilding them through separate SVG calls.
+      const printFrame=document.createElement('iframe');
+      printFrame.setAttribute('aria-hidden','true');
+      printFrame.style.position='fixed';
+      printFrame.style.right='0';
+      printFrame.style.bottom='0';
+      printFrame.style.width='1px';
+      printFrame.style.height='1px';
+      printFrame.style.border='0';
+      printFrame.style.opacity='0';
+      printFrame.src=href;
+      document.body.appendChild(printFrame);
+
+      const cleanup=()=>setTimeout(()=>{
+        try{printFrame.remove()}catch(_){}
+        try{URL.revokeObjectURL(href)}catch(_){}
+      },60000);
+
+      printFrame.onload=()=>{
         try{
-          const bridge=window.GhazalaPOSPrinter||window.AndroidPrinter||window.Android;
-          if(bridge&&typeof bridge.printWaybill==='function'){
-            await Promise.resolve(bridge.printWaybill(String(awb),thermalPaperWidth()));
-            printed=true;
-          }else if(bridge&&typeof bridge.printHtml==='function'&&frame){
-            const html=frame.srcdoc||frame.contentDocument?.documentElement?.outerHTML||'';
-            await Promise.resolve(bridge.printHtml(String(html),thermalPaperWidth()));
-            printed=true;
+          printFrame.contentWindow?.focus();
+          printFrame.contentWindow?.print();
+        }catch(error){
+          console.warn('Embedded PDF print unavailable; opening PDF viewer',error);
+          const popup=window.open(href,'_blank');
+          if(!popup){
+            const link=document.createElement('a');
+            link.href=href;link.target='_blank';link.rel='noopener';
+            document.body.appendChild(link);link.click();link.remove();
           }
-        }catch(err){
-          console.warn('POS native print bridge unavailable; using browser print fallback',err);
+        }finally{
+          cleanup();
         }
-      }
-      if(!printed){
-        try{
-          if(frame?.contentWindow){
-            frame.contentWindow.focus();
-            frame.contentWindow.print();
-            printed=true;
-          }
-        }catch(_){}
-      }
-      if(!printed){
-        await openServerPdf(
-          `/api/shipments/${encodeURIComponent(awb)}/waybill/pdf`,
-          `WB-${awb}.pdf`
-        );
-        toast(dt('printOpened'));
-      }
+      };
     }catch(error){
       console.warn('Waybill print failed',error);
       toast(opsTr(error.message||dt('loadError')));
