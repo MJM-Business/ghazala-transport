@@ -8094,15 +8094,12 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json({"error":"Select cities served by active Ghazala branches."},400)
                 is_pos_user=str(user.get("username") or "").strip().lower().startswith("pos.")
                 if not str(data.get("sender_address","")).strip():
-                    if is_pos_user:
-                        pos_ctx=auth.context(c,user)
-                        branch_id=pos_ctx.get("primary_branch_id")
-                        branch_row=c.execute("SELECT name,city FROM branches WHERE id=?",(branch_id,)).fetchone() if branch_id else None
-                        data["sender_address"]=(
-                            (branch_row["name"] if branch_row else data["origin"]) + " POS Counter"
-                        )
-                    else:
-                        return self.send_json({"error":'أدخل عنوان الاستلام'},400)
+                    ctx_now=auth.context(c,user)
+                    branch_id=ctx_now.get("primary_branch_id")
+                    branch_row=c.execute("SELECT name,city FROM branches WHERE id=?",(branch_id,)).fetchone() if branch_id else None
+                    data["sender_address"]=(
+                        (branch_row["name"] if branch_row else data["origin"]) + (" POS Counter" if is_pos_user else " Branch Counter")
+                    )
                 method=data.get("payment_method","cod")
                 if method not in ("sender","cod","company"): return self.send_json({"error":'طريقة الدفع غير صحيحة'},400)
                 if method=="company" and not str(data.get("company_account","")).strip(): return self.send_json({"error":'أدخل اسم/رقم حساب الشركة'},400)
@@ -8110,7 +8107,7 @@ class Handler(BaseHTTPRequestHandler):
                     cod_amount=float(data.get("cod",0) or 0)
                     if not math.isfinite(cod_amount) or cod_amount<0: raise ValueError("cod")
                 except (TypeError,ValueError): return self.send_json({"error":'أدخل مبلغ التحصيل عند الاستلام'},400)
-                if method=="cod" and cod_amount<=0: return self.send_json({"error":'أدخل مبلغ التحصيل عند الاستلام'},400)
+                if method=="cod" and cod_amount<0: return self.send_json({"error":'مبلغ التحصيل غير صحيح'},400)
                 driver_id=data.get("driver_id") or None
                 if driver_id and not c.execute("SELECT id FROM drivers WHERE id=?",(driver_id,)).fetchone(): return self.send_json({"error":'السائق المحدد غير موجود'},400)
                 if data.get("recipient_branch") and not c.execute("SELECT id FROM branches WHERE code=? AND city=? AND is_active=1",(data["recipient_branch"],data["destination"])).fetchone(): return self.send_json({"error":'فرع الوجهة غير مطابق للمدينة المحددة'},400)
