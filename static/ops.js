@@ -1081,7 +1081,26 @@
               <div class="ops-simple-section-head">
                 <div>
                   <small>01</small>
-                  <h3>${opsTr('بيانات المستلم')}</h3>
+                  <h3>Sender Details</h3>
+                </div>
+              </div>
+              <div class="ops-simple-form-grid">
+                <label class="ops-simple-field">
+                  <span>${opsTr('اسم المرسل')}</span>
+                  <input name="sender_name" required autocomplete="name">
+                </label>
+                <label class="ops-simple-field">
+                  <span>${opsTr('جوال المرسل')}</span>
+                  <input name="sender_phone" type="tel" required autocomplete="tel">
+                </label>
+              </div>
+            </section>
+
+            <section class="ops-simple-form-card">
+              <div class="ops-simple-section-head">
+                <div>
+                  <small>02</small>
+                  <h3>Recipient Details</h3>
                 </div>
               </div>
               <div class="ops-simple-form-grid">
@@ -1109,7 +1128,7 @@
             <section class="ops-simple-form-card">
               <div class="ops-simple-section-head">
                 <div>
-                  <small>02</small>
+                  <small>03</small>
                   <h3>${opsTr('بيانات الشحنة')}</h3>
                 </div>
               </div>
@@ -1139,19 +1158,11 @@
             <section class="ops-simple-form-card">
               <div class="ops-simple-section-head">
                 <div>
-                  <small>03</small>
+                  <small>04</small>
                   <h3>${opsTr('بيانات التشغيل')}</h3>
                 </div>
               </div>
               <div class="ops-simple-form-grid">
-                <label class="ops-simple-field">
-                  <span>${opsTr('اسم المرسل')}</span>
-                  <input name="sender_name" required autocomplete="name">
-                </label>
-                <label class="ops-simple-field">
-                  <span>${opsTr('جوال المرسل')}</span>
-                  <input name="sender_phone" type="tel" required autocomplete="tel">
-                </label>
                 <label class="ops-simple-field">
                   <span>${opsTr('من مدينة')}</span>
                   <select name="origin" required>${cityOptionMarkup(originDefault)}</select>
