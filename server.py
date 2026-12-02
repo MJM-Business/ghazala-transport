@@ -4161,9 +4161,8 @@ def _shipment_document_language_v29(c):
                  SET document_language=CASE
                    WHEN lower(trim(COALESCE(notification_language,''))) IN ('ar','en','ur','hi','bn')
                      THEN lower(trim(notification_language))
-                   ELSE 'en'
-                 END
-                 WHERE trim(COALESCE(document_language,''))=''""")
+                   ELSE COALESCE(NULLIF(trim(document_language),''),'en')
+                 END""")
 
 
 MIGRATIONS = (
@@ -6832,7 +6831,8 @@ class Handler(BaseHTTPRequestHandler):
                     "pieces","weight",
                     "length_cm","width_cm","height_cm",
                     "declared_value","insured",
-                    "payment_method","cod","pricing_size_code","promo_code"
+                    "payment_method","cod","pricing_size_code","promo_code",
+                    "notification_language","document_language"
                 }
                 extra_fields=set(data)-allowed_fields
                 if extra_fields:
@@ -7042,8 +7042,13 @@ class Handler(BaseHTTPRequestHandler):
                 notification_language=str(data.get("notification_language") or "ar").strip().lower()
                 if notification_language not in ("ar","en","ur","hi","bn"):
                     notification_language="ar"
-                c.execute("UPDATE shipments SET notification_language=? WHERE id=?",
-                          (notification_language,shipment_id))
+                document_language=str(data.get("document_language") or notification_language or "en").strip().lower()
+                if document_language not in ("ar","en","ur","hi","bn"):
+                    document_language="en"
+                c.execute("""UPDATE shipments
+                             SET notification_language=?,document_language=?
+                             WHERE id=?""",
+                          (notification_language,document_language,shipment_id))
                 redemption_id=record_campaign_redemption(
                     c,quote.get("campaign_id"),user["id"],shipment_id,
                     quote.get("promo_code",""),quote.get("discount_amount",0)
