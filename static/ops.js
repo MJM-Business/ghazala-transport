@@ -1076,64 +1076,97 @@
             <div class="ops-receipt-title">${opsTr('سند استلام شحنة')}</div>
           </header>
 
-          <section class="ops-receipt-body">
-            <div class="ops-receipt-row">
-              <input name="recipient" required>
-              <span>${opsTr('اسم المستلم')}</span>
-            </div>
-            <div class="ops-receipt-row">
-              <input name="phone" type="tel" required>
-              <span>${opsTr('رقم الجوال')}</span>
-            </div>
-            <div class="ops-receipt-row ops-receipt-language-row">
-              <select name="notification_language">
-                <option value="ar" ${currentLang==='ar'?'selected':''}>${currentLang==='ar'?'العربية':'Arabic'}</option>
-                <option value="en" ${currentLang==='en'?'selected':''}>English</option>
-                <option value="ur" ${currentLang==='ur'?'selected':''}>Urdu</option>
-                <option value="hi" ${currentLang==='hi'?'selected':''}>Hindi</option>
-                <option value="bn" ${currentLang==='bn'?'selected':''}>Bengali</option>
-              </select>
-              <span>${currentLang==='ar'?'لغة رسائل واتساب':'WhatsApp Message Language'}</span>
-            </div>
-
-            <div class="ops-receipt-split">
-              <div class="ops-receipt-row compact">
-                <input name="pieces" type="number" min="1" max="100" value="1" required>
-                <span>${opsTr('عدد الطرود')}</span>
+          <section class="ops-receipt-body ops-simple-shipment-body">
+            <section class="ops-simple-form-card">
+              <div class="ops-simple-section-head">
+                <div>
+                  <small>01</small>
+                  <h3>${opsTr('بيانات المستلم')}</h3>
+                </div>
               </div>
-              <div class="ops-receipt-row compact">
-                <input name="eta" type="datetime-local" value="${localDT(24)}" required>
-                <span>${opsTr('تاريخ الاستلام')}</span>
+              <div class="ops-simple-form-grid">
+                <label class="ops-simple-field">
+                  <span>${opsTr('اسم المستلم')}</span>
+                  <input name="recipient" required>
+                </label>
+                <label class="ops-simple-field">
+                  <span>${opsTr('رقم الجوال')}</span>
+                  <input name="phone" type="tel" required>
+                </label>
+                <label class="ops-simple-field span-2">
+                  <span>${currentLang==='ar'?'لغة رسائل واتساب':'WhatsApp Message Language'}</span>
+                  <select name="notification_language">
+                    <option value="ar" ${currentLang==='ar'?'selected':''}>${currentLang==='ar'?'العربية':'Arabic'}</option>
+                    <option value="en" ${currentLang==='en'?'selected':''}>English</option>
+                    <option value="ur" ${currentLang==='ur'?'selected':''}>Urdu</option>
+                    <option value="hi" ${currentLang==='hi'?'selected':''}>Hindi</option>
+                    <option value="bn" ${currentLang==='bn'?'selected':''}>Bengali</option>
+                  </select>
+                </label>
               </div>
-            </div>
+            </section>
 
-            <div class="ops-receipt-payment-line">
-              <div class="ops-receipt-paychecks">
-                <label><input type="radio" name="payment_method" value="cod" checked><span></span><b>${opsTr('الدفع عند الاستلام')}</b></label>
-                <label><input type="radio" name="payment_method" value="sender"><span></span><b>${opsTr('يدفع المرسل')}</b></label>
+            <section class="ops-simple-form-card">
+              <div class="ops-simple-section-head">
+                <div>
+                  <small>02</small>
+                  <h3>${opsTr('بيانات الشحنة')}</h3>
+                </div>
               </div>
-              <div class="ops-receipt-row value-row">
-                <input name="declared_value" type="number" min="0" step="0.01" value="0">
-                <span>${opsTr('قيمة الشحنة')}</span>
+              <div class="ops-simple-form-grid">
+                <label class="ops-simple-field">
+                  <span>${opsTr('عدد الطرود')}</span>
+                  <input name="pieces" type="number" min="1" max="100" value="1" required>
+                </label>
+                <label class="ops-simple-field">
+                  <span>${opsTr('تاريخ الاستلام')}</span>
+                  <input name="eta" type="datetime-local" value="${localDT(24)}" required>
+                </label>
+                <label class="ops-simple-field span-2">
+                  <span>${opsTr('قيمة الشحنة')}</span>
+                  <input name="declared_value" type="number" min="0" step="0.01" value="0">
+                </label>
               </div>
-            </div>
+              <div class="ops-simple-payment">
+                <span>${opsTr('طريقة الدفع')}</span>
+                <div class="ops-simple-payment-options">
+                  <label><input type="radio" name="payment_method" value="cod" checked><span>${opsTr('الدفع عند الاستلام')}</span></label>
+                  <label><input type="radio" name="payment_method" value="sender"><span>${opsTr('يدفع المرسل')}</span></label>
+                </div>
+              </div>
+            </section>
 
-            <div class="ops-receipt-extra-title">${opsTr('بيانات التشغيل')}</div>
-            <div class="ops-receipt-split">
-              <div class="ops-receipt-row compact"><input name="sender_name" required autocomplete="name"><span>${opsTr('اسم المرسل')}</span></div>
-              <div class="ops-receipt-row compact"><input name="sender_phone" type="tel" required autocomplete="tel"><span>${opsTr('جوال المرسل')}</span></div>
-            </div>
-
-            <div class="ops-receipt-split">
-              <div class="ops-receipt-row compact"><select name="origin" required>${cityOptionMarkup(originDefault)}</select><span>${opsTr('من مدينة')}</span></div>
-              <div class="ops-receipt-row compact"><select name="destination" required>${cityOptionMarkup(destinationDefault)}</select><span>${opsTr('إلى مدينة')}</span></div>
-            </div>
-            <div class="ops-receipt-row">
-              <select name="recipient_branch">${branchOptions(destinationDefault)}</select>
-              <span>${opsTr('فرع الوجهة')}</span>
-            </div>
-
-            ${hasPermission('shipments.edit')?`<div class="ops-receipt-row"><select name="customer_user_id">${customerAccountOptionMarkup(customerAccounts)}</select><span>${safe(clt('account'))}</span></div>`:''}
+            <section class="ops-simple-form-card">
+              <div class="ops-simple-section-head">
+                <div>
+                  <small>03</small>
+                  <h3>${opsTr('بيانات التشغيل')}</h3>
+                </div>
+              </div>
+              <div class="ops-simple-form-grid">
+                <label class="ops-simple-field">
+                  <span>${opsTr('اسم المرسل')}</span>
+                  <input name="sender_name" required autocomplete="name">
+                </label>
+                <label class="ops-simple-field">
+                  <span>${opsTr('جوال المرسل')}</span>
+                  <input name="sender_phone" type="tel" required autocomplete="tel">
+                </label>
+                <label class="ops-simple-field">
+                  <span>${opsTr('من مدينة')}</span>
+                  <select name="origin" required>${cityOptionMarkup(originDefault)}</select>
+                </label>
+                <label class="ops-simple-field">
+                  <span>${opsTr('إلى مدينة')}</span>
+                  <select name="destination" required>${cityOptionMarkup(destinationDefault)}</select>
+                </label>
+                <label class="ops-simple-field span-2">
+                  <span>${opsTr('فرع الوجهة')}</span>
+                  <select name="recipient_branch">${branchOptions(destinationDefault)}</select>
+                </label>
+                ${hasPermission('shipments.edit')?`<label class="ops-simple-field span-2"><span>${safe(clt('account'))}</span><select name="customer_user_id">${customerAccountOptionMarkup(customerAccounts)}</select></label>`:''}
+              </div>
+            </section>
 
             <div id="companyField" hidden><input type="hidden" name="company_account" value=""></div>
 
@@ -1147,18 +1180,19 @@
             <input type="hidden" name="driver_id" value="">
             <div id="quoteSummary" hidden>${quoteMarkup(baseFeeQuote(1,1,0,false,'cod'))}</div>
 
-            <section class="ops-receipt-terms">
-              <h3>${opsTr('الشروط')}</h3>
-              <ul>
-                <li>${opsTr('استلام العميل لهذه البوليصة يعتبر قبولاً لكل ما جاء بها.')}</li>
-                <li>${opsTr('يجب أن تكون المنقولات أو الطرود سليمة وخالية من المواد الممنوعة والخطرة، ويتحمل المرسل مسؤولية محتويات الشحنة.')}</li>
-                <li>${opsTr('المؤسسة غير مسؤولة عن القضاء والقدر والحوادث والكوارث الطبيعية.')}</li>
-                <li>${opsTr('يحق للمؤسسة رفض أو تأجيل أي شحنة عند وجود سبب تشغيلي أو أمني.')}</li>
-              </ul>
+            <section class="ops-simple-terms">
+              <details>
+                <summary>${opsTr('الشروط')}</summary>
+                <ul>
+                  <li>${opsTr('استلام العميل لهذه البوليصة يعتبر قبولاً لكل ما جاء بها.')}</li>
+                  <li>${opsTr('يجب أن تكون المنقولات أو الطرود سليمة وخالية من المواد الممنوعة والخطرة، ويتحمل المرسل مسؤولية محتويات الشحنة.')}</li>
+                  <li>${opsTr('المؤسسة غير مسؤولة عن القضاء والقدر والحوادث والكوارث الطبيعية.')}</li>
+                  <li>${opsTr('يحق للمؤسسة رفض أو تأجيل أي شحنة عند وجود سبب تشغيلي أو أمني.')}</li>
+                </ul>
+              </details>
             </section>
 
-
-            <div class="ops-receipt-actions">
+            <div class="ops-receipt-actions ops-simple-actions">
               <button class="btn light" type="button" data-close>${opsTr('إلغاء')}</button>
               <button class="btn light" type="button" id="printReceiptBtn">🖨️ ${opsTr('طباعة')}</button>
               <button class="btn light" type="button" id="downloadReceiptPdfBtn">📄 PDF</button>
