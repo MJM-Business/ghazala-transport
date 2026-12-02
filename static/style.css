@@ -8867,3 +8867,69 @@ body.guest .ghz-install-close{position:absolute;top:-10px;right:-8px;width:28px;
   .ops-simple-field.span-2{grid-column:auto}
   .ops-simple-actions{grid-template-columns:1fr 1fr}
 }
+
+
+/* Refined shipment receipt header */
+.ops-receipt-head{
+  display:grid;
+  grid-template-columns:180px minmax(0,1fr);
+  grid-template-areas:
+    "logo company"
+    "title title";
+  align-items:center;
+  column-gap:28px;
+  row-gap:14px;
+  padding:28px 34px 18px;
+  text-align:left;
+}
+.ops-receipt-logo{
+  grid-area:logo;
+  width:150px;
+  height:150px;
+  object-fit:contain;
+  justify-self:start;
+}
+.ops-receipt-company{
+  grid-area:company;
+  align-self:center;
+  justify-self:stretch;
+  text-align:left;
+  padding:6px 0;
+}
+.ops-receipt-company h2{
+  margin:0 0 10px;
+  font-size:34px;
+  line-height:1.05;
+  font-weight:800;
+  color:#2f3d99;
+  letter-spacing:-.4px;
+}
+.ops-receipt-company p{
+  margin:4px 0;
+  font-size:15px;
+  line-height:1.35;
+  font-weight:700;
+  color:#2f3d99;
+}
+.ops-receipt-title{
+  grid-area:title;
+  justify-self:center;
+  margin-top:0;
+}
+@media(max-width:700px){
+  .ops-receipt-head{
+    grid-template-columns:110px minmax(0,1fr);
+    column-gap:16px;
+    padding:22px 18px 16px;
+  }
+  .ops-receipt-logo{
+    width:100px;
+    height:100px;
+  }
+  .ops-receipt-company h2{
+    font-size:26px;
+  }
+  .ops-receipt-company p{
+    font-size:12px;
+  }
+}
