@@ -4151,6 +4151,21 @@ def ensure_shipment_branch_handoff(c, shipment_id):
     return c.execute("SELECT * FROM shipment_branch_handoffs WHERE shipment_id=?",(shipment_id,)).fetchone()
 
 
+
+def _shipment_document_language_v29(c):
+    """Persist the UI language used when a shipment is created for future print/PDF output."""
+    ensure_columns(c,"shipments",{
+        "document_language":"TEXT NOT NULL DEFAULT 'en'"
+    })
+    c.execute("""UPDATE shipments
+                 SET document_language=CASE
+                   WHEN lower(trim(COALESCE(notification_language,''))) IN ('ar','en','ur','hi','bn')
+                     THEN lower(trim(notification_language))
+                   ELSE 'en'
+                 END
+                 WHERE trim(COALESCE(document_language,''))=''""")
+
+
 MIGRATIONS = (
     (1, "adopt_python_sqlite_baseline", _baseline_schema),
     (2, "persistent_bootstrap_demo_state", _persistent_demo_state),
@@ -4180,6 +4195,7 @@ MIGRATIONS = (
     (26, "pos_records_profile_persistence", _pos_records_profile_v26),
     (27, "pos_dispatch_tracking", _pos_dispatch_tracking_v27),
     (28, "repair_jazan_branch_manager_login", _jazan_branch_manager_login_v22),
+    (29, "shipment_document_language", _shipment_document_language_v29),
 )
 
 
@@ -5002,7 +5018,7 @@ def shipment_document_payload(con, shipment_id, tracking_url, customer=False):
                 "declared_value","shipping_fee","total_fee","payment_method",
                 "payment_status","driver_name","created_at",
                 "origin_office","origin_office_code",
-                "destination_office","destination_office_code"
+                "destination_office","destination_office_code","document_language"
             )
         },
         "waybill":docs["waybill"],
@@ -5134,28 +5150,89 @@ def generate_waybill_pdf(shipment, waybill, tracking_url):
     except ImportError as exc:
         raise ImportError("Install reportlab to generate waybill PDFs.") from exc
 
+    language=str(shipment.get("document_language") or "en").strip().lower()
+    if language not in ("ar","en","ur","hi","bn"):
+        language="en"
+
+    labels={
+        "en":{
+            "subtitle":"Electronic Waybill","sender_section":"Sender Details","receiver_section":"Receiver Details",
+            "route_section":"Route / Offices","shipment_section":"Shipment Details","sender":"Sender",
+            "sender_mobile":"Sender mobile","sender_address":"Sender address","recipient":"Recipient",
+            "recipient_mobile":"Recipient mobile","recipient_address":"Recipient address","origin":"Origin city",
+            "destination":"Destination city","issuing":"Issuing office","receiving":"Receiving office",
+            "courier":"Courier","parcels":"Parcels","parcel_size":"Parcel size","weight":"Weight",
+            "contents":"Contents","shipping_value":"Shipping value","payment_status":"Payment status",
+            "created":"Created","unassigned":"Unassigned","scan":"Scan QR to track shipment"
+        },
+        "ar":{
+            "subtitle":"بوليصة شحن إلكترونية","sender_section":"بيانات المرسل","receiver_section":"بيانات المستلم",
+            "route_section":"المسار / المكاتب","shipment_section":"تفاصيل الشحنة","sender":"المرسل",
+            "sender_mobile":"جوال المرسل","sender_address":"عنوان المرسل","recipient":"المستلم",
+            "recipient_mobile":"جوال المستلم","recipient_address":"عنوان المستلم","origin":"مدينة الإرسال",
+            "destination":"مدينة الوصول","issuing":"مكتب الإرسال","receiving":"مكتب الاستلام",
+            "courier":"المندوب","parcels":"عدد الطرود","parcel_size":"حجم الطرد","weight":"الوزن",
+            "contents":"المحتويات","shipping_value":"قيمة الشحن","payment_status":"حالة الدفع",
+            "created":"تاريخ الإنشاء","unassigned":"غير معين","scan":"امسح رمز QR لتتبع الشحنة"
+        },
+        "ur":{
+            "subtitle":"الیکٹرانک وے بل","sender_section":"بھیجنے والے کی تفصیلات","receiver_section":"وصول کنندہ کی تفصیلات",
+            "route_section":"روٹ / دفاتر","shipment_section":"شپمنٹ کی تفصیلات","sender":"بھیجنے والا",
+            "sender_mobile":"بھیجنے والے کا موبائل","sender_address":"بھیجنے والے کا پتہ","recipient":"وصول کنندہ",
+            "recipient_mobile":"وصول کنندہ کا موبائل","recipient_address":"وصول کنندہ کا پتہ","origin":"روانگی کا شہر",
+            "destination":"منزل کا شہر","issuing":"روانگی دفتر","receiving":"وصولی دفتر","courier":"کورئیر",
+            "parcels":"پارسل","parcel_size":"پارسل سائز","weight":"وزن","contents":"مواد",
+            "shipping_value":"شپنگ ویلیو","payment_status":"ادائیگی کی حالت","created":"تاریخ تخلیق",
+            "unassigned":"غیر مقرر","scan":"شپمنٹ ٹریک کرنے کے لیے QR اسکین کریں"
+        },
+        "hi":{
+            "subtitle":"इलेक्ट्रॉनिक वेबिल","sender_section":"प्रेषक विवरण","receiver_section":"प्राप्तकर्ता विवरण",
+            "route_section":"मार्ग / कार्यालय","shipment_section":"शिपमेंट विवरण","sender":"प्रेषक",
+            "sender_mobile":"प्रेषक मोबाइल","sender_address":"प्रेषक पता","recipient":"प्राप्तकर्ता",
+            "recipient_mobile":"प्राप्तकर्ता मोबाइल","recipient_address":"प्राप्तकर्ता पता","origin":"मूल शहर",
+            "destination":"गंतव्य शहर","issuing":"जारी कार्यालय","receiving":"प्राप्ति कार्यालय","courier":"कूरियर",
+            "parcels":"पार्सल","parcel_size":"पार्सल आकार","weight":"वजन","contents":"सामग्री",
+            "shipping_value":"शिपिंग मूल्य","payment_status":"भुगतान स्थिति","created":"बनाया गया",
+            "unassigned":"असाइन नहीं","scan":"शिपमेंट ट्रैक करने के लिए QR स्कैन करें"
+        },
+        "bn":{
+            "subtitle":"ইলেকট্রনিক ওয়েবিল","sender_section":"প্রেরকের বিবরণ","receiver_section":"প্রাপকের বিবরণ",
+            "route_section":"রুট / অফিস","shipment_section":"শিপমেন্টের বিবরণ","sender":"প্রেরক",
+            "sender_mobile":"প্রেরকের মোবাইল","sender_address":"প্রেরকের ঠিকানা","recipient":"প্রাপক",
+            "recipient_mobile":"প্রাপকের মোবাইল","recipient_address":"প্রাপকের ঠিকানা","origin":"উৎপত্তি শহর",
+            "destination":"গন্তব্য শহর","issuing":"ইস্যু অফিস","receiving":"গ্রহণ অফিস","courier":"কুরিয়ার",
+            "parcels":"পার্সেল","parcel_size":"পার্সেলের আকার","weight":"ওজন","contents":"বিষয়বস্তু",
+            "shipping_value":"শিপিং মূল্য","payment_status":"পেমেন্ট অবস্থা","created":"তৈরির তারিখ",
+            "unassigned":"নির্ধারিত নয়","scan":"শিপমেন্ট ট্র্যাক করতে QR স্ক্যান করুন"
+        }
+    }
+    tr=labels[language]
+    rtl=language in ("ar","ur")
+
     out=io.BytesIO()
     pdf=canvas.Canvas(out,pagesize=A4)
     page_w,page_h=A4
     font=_pdf_font_name()
     bold="Helvetica-Bold"
     navy=(0.015,0.176,0.302)
-    navy2=(0.02,0.245,0.42)
     orange=(1.0,0.56,0.06)
     pale=(0.965,0.975,0.985)
     line=(0.72,0.77,0.82)
     dark=(0.08,0.10,0.12)
 
     pdf.setTitle(f'Ghazala Waybill {waybill["waybill_number"]}')
-
-    # Header
     _draw_pdf_logo(pdf,15*mm,page_h-34*mm,22*mm,22*mm)
+
     pdf.setFillColorRGB(*dark)
     pdf.setFont(bold,19)
     pdf.drawString(44*mm,page_h-20*mm,"GHAZALA TRANSPORT")
     pdf.setFillColorRGB(.32,.32,.32)
-    pdf.setFont(bold,9.5)
-    pdf.drawString(44*mm,page_h-27*mm,"Electronic Waybill")
+    pdf.setFont(font,9.5)
+    subtitle=_pdf_display(tr["subtitle"])
+    if rtl:
+        pdf.drawRightString(100*mm,page_h-27*mm,subtitle)
+    else:
+        pdf.drawString(44*mm,page_h-27*mm,subtitle)
 
     pdf.setFillColorRGB(*dark)
     pdf.setFont(bold,11)
@@ -5168,7 +5245,7 @@ def generate_waybill_pdf(shipment, waybill, tracking_url):
     def value_text(value):
         return _pdf_display(value)[:80]
 
-    def section(title, rows, y, icon=None):
+    def section(title, rows, y):
         x=15*mm
         w=page_w-30*mm
         header_h=10*mm
@@ -5178,12 +5255,10 @@ def generate_waybill_pdf(shipment, waybill, tracking_url):
         pdf.setStrokeColorRGB(.72,.79,.85)
         pdf.setFillColorRGB(1,1,1)
         pdf.roundRect(x,y-total_h,w,total_h,3*mm,fill=1,stroke=1)
-
         pdf.setFillColorRGB(*navy)
         pdf.roundRect(x,y-header_h,w,header_h,3*mm,fill=1,stroke=0)
         pdf.rect(x,y-header_h,w,header_h-3*mm,fill=1,stroke=0)
         pdf.setFillColorRGB(*orange)
-        pdf.saveState()
         p=pdf.beginPath()
         p.moveTo(x+w-12*mm,y)
         p.lineTo(x+w-8.5*mm,y)
@@ -5191,11 +5266,14 @@ def generate_waybill_pdf(shipment, waybill, tracking_url):
         p.lineTo(x+w-17.5*mm,y-header_h)
         p.close()
         pdf.drawPath(p,fill=1,stroke=0)
-        pdf.restoreState()
 
         pdf.setFillColorRGB(1,1,1)
-        pdf.setFont(bold,12)
-        pdf.drawString(x+7*mm,y-6.8*mm,title)
+        pdf.setFont(font,12)
+        title_text=_pdf_display(title)
+        if rtl:
+            pdf.drawRightString(x+w-22*mm,y-6.8*mm,title_text)
+        else:
+            pdf.drawString(x+7*mm,y-6.8*mm,title_text)
 
         body_top=y-header_h
         label_w=55*mm
@@ -5212,8 +5290,12 @@ def generate_waybill_pdf(shipment, waybill, tracking_url):
             pdf.line(x+label_w,bottom,x+label_w,top)
 
             pdf.setFillColorRGB(*dark)
-            pdf.setFont(bold,8.7)
-            pdf.drawString(x+5*mm,bottom+2.2*mm,label)
+            pdf.setFont(font,8.7)
+            label_text=_pdf_display(label)
+            if rtl:
+                pdf.drawRightString(x+label_w-4*mm,bottom+2.2*mm,label_text)
+            else:
+                pdf.drawString(x+5*mm,bottom+2.2*mm,label_text)
             pdf.setFont(font,9.5)
             text=value_text(value)
             if any("\u0600"<=ch<="\u06ff" for ch in str(value or "")):
@@ -5224,37 +5306,33 @@ def generate_waybill_pdf(shipment, waybill, tracking_url):
         return y-total_h-6*mm
 
     y=page_h-50*mm
-    y=section("Sender Details",(
-        ("Sender",shipment.get("sender_name")),
-        ("Sender mobile",shipment.get("sender_phone")),
-        ("Sender address",shipment.get("sender_address")),
+    y=section(tr["sender_section"],(
+        (tr["sender"],shipment.get("sender_name")),
+        (tr["sender_mobile"],shipment.get("sender_phone")),
+        (tr["sender_address"],shipment.get("sender_address")),
+    ),y)
+    y=section(tr["receiver_section"],(
+        (tr["recipient"],shipment.get("recipient")),
+        (tr["recipient_mobile"],shipment.get("phone")),
+        (tr["recipient_address"],shipment.get("recipient_address")),
+    ),y)
+    y=section(tr["route_section"],(
+        (tr["origin"],shipment.get("origin")),
+        (tr["destination"],shipment.get("destination")),
+        (tr["issuing"],shipment.get("origin_office") or shipment.get("origin_office_code")),
+        (tr["receiving"],shipment.get("destination_office") or shipment.get("recipient_branch")),
+        (tr["courier"],shipment.get("driver_name") or tr["unassigned"]),
+    ),y)
+    y=section(tr["shipment_section"],(
+        (tr["parcels"],shipment.get("pieces")),
+        (tr["parcel_size"],shipment.get("pricing_size_code") or "—"),
+        (tr["weight"],f'{shipment.get("weight") or 0} kg'),
+        (tr["contents"],shipment.get("package_description") or shipment.get("package_type")),
+        (tr["shipping_value"],f'{shipment.get("total_fee") or 0} SAR'),
+        (tr["payment_status"],shipment.get("payment_status")),
+        (tr["created"],shipment.get("created_at")),
     ),y)
 
-    y=section("Receiver Details",(
-        ("Recipient",shipment.get("recipient")),
-        ("Recipient mobile",shipment.get("phone")),
-        ("Recipient address",shipment.get("recipient_address")),
-    ),y)
-
-    y=section("Route / Offices",(
-        ("Origin city",shipment.get("origin")),
-        ("Destination city",shipment.get("destination")),
-        ("Issuing office",shipment.get("origin_office") or shipment.get("origin_office_code")),
-        ("Receiving office",shipment.get("destination_office") or shipment.get("recipient_branch")),
-        ("Courier",shipment.get("driver_name") or "Unassigned"),
-    ),y)
-
-    y=section("Shipment Details",(
-        ("Parcels",shipment.get("pieces")),
-        ("Parcel size",shipment.get("pricing_size_code") or "—"),
-        ("Weight",f'{shipment.get("weight") or 0} kg'),
-        ("Contents",shipment.get("package_description") or shipment.get("package_type")),
-        ("Shipping value",f'{shipment.get("total_fee") or 0} SAR'),
-        ("Payment status",shipment.get("payment_status")),
-        ("Created",shipment.get("created_at")),
-    ),y)
-
-    # Barcode / tracking block
     footer_y=17*mm
     pdf.setStrokeColorRGB(.66,.72,.78)
     pdf.setLineWidth(.5)
@@ -5268,8 +5346,7 @@ def generate_waybill_pdf(shipment, waybill, tracking_url):
 
     _draw_qr_pdf(pdf,tracking_url,page_w-55*mm,footer_y+3*mm,32*mm)
     pdf.setFont(font,7)
-    pdf.drawCentredString(page_w-39*mm,footer_y,"Scan QR to track shipment")
-
+    pdf.drawCentredString(page_w-39*mm,footer_y,_pdf_display(tr["scan"]))
     pdf.setStrokeColorRGB(*navy)
     pdf.setLineWidth(1.1)
     pdf.line(15*mm,10*mm,page_w-15*mm,10*mm)
@@ -8236,8 +8313,13 @@ class Handler(BaseHTTPRequestHandler):
                 notification_language=str(data.get("notification_language") or "ar").strip().lower()
                 if notification_language not in ("ar","en","ur","hi","bn"):
                     notification_language="ar"
-                c.execute("UPDATE shipments SET notification_language=? WHERE id=?",
-                          (notification_language,shipment["id"]))
+                document_language=str(data.get("document_language") or notification_language or "en").strip().lower()
+                if document_language not in ("ar","en","ur","hi","bn"):
+                    document_language="en"
+                c.execute("""UPDATE shipments
+                             SET notification_language=?,document_language=?
+                             WHERE id=?""",
+                          (notification_language,document_language,shipment["id"]))
                 persist_shipment_offices(
                     c,shipment["id"],data["origin"],data["destination"],data.get("recipient_branch","")
                 )
