@@ -8836,3 +8836,34 @@ body.guest .ghz-install-close{position:absolute;top:-10px;right:-8px;width:28px;
 .pricing-simple-catalog{margin-top:0}.pricing-simple-table{width:100%;border-collapse:collapse;min-width:700px}.pricing-simple-table th,.pricing-simple-table td{padding:12px 10px;border-bottom:1px solid #eef2f6;text-align:start;font-size:12px}.pricing-simple-table th{background:#f7f9fc;color:#617084;font-weight:700}.pricing-simple-table tr:last-child td{border-bottom:0}.pricing-simple-table .is-disabled{opacity:.55}.pricing-code{font-family:'JetBrains Mono',monospace;background:#10233b;color:#fff;border-radius:7px;padding:4px 8px}
 @media(max-width:1100px){.pricing-simple-grid{grid-template-columns:1fr}.pricing-simple-summary{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:700px){.pricing-simple-summary{grid-template-columns:1fr 1fr}.pricing-compact-choices{grid-template-columns:repeat(2,1fr)}}
+
+
+/* Simplified create-shipment receipt form */
+.ops-simple-shipment-body{display:grid;gap:16px;padding-top:18px}
+.ops-simple-form-card{background:#fff;border:1px solid #e4eaf1;border-radius:16px;padding:18px;box-shadow:0 4px 14px rgba(13,30,51,.04)}
+.ops-simple-section-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.ops-simple-section-head>div{display:flex;align-items:center;gap:10px}
+.ops-simple-section-head small{width:28px;height:28px;border-radius:8px;background:#eef4fb;color:#163b63;display:grid;place-items:center;font-weight:800}
+.ops-simple-section-head h3{margin:0;font-size:16px;color:#12243a}
+.ops-simple-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.ops-simple-field{display:grid;gap:7px}
+.ops-simple-field>span{font-size:12px;font-weight:700;color:#536274}
+.ops-simple-field input,.ops-simple-field select{width:100%;height:46px;border:1px solid #d8e1eb;border-radius:11px;background:#fff;padding:0 13px;color:#17283d;outline:0}
+.ops-simple-field input:focus,.ops-simple-field select:focus{border-color:#79a9db;box-shadow:0 0 0 3px rgba(74,134,197,.11)}
+.ops-simple-field.span-2{grid-column:1/-1}
+.ops-simple-payment{margin-top:15px;padding-top:14px;border-top:1px solid #edf1f5;display:grid;gap:10px}
+.ops-simple-payment>span{font-size:12px;font-weight:700;color:#536274}
+.ops-simple-payment-options{display:flex;gap:10px;flex-wrap:wrap}
+.ops-simple-payment-options label{display:flex;align-items:center;gap:8px;border:1px solid #dce5ee;border-radius:11px;padding:10px 13px;background:#f8fafc;cursor:pointer}
+.ops-simple-payment-options input{accent-color:#15395f}
+.ops-simple-payment-options label:has(input:checked){border-color:#91b6df;background:#eef6ff;color:#15395f}
+.ops-simple-terms{background:#f8fafc;border:1px solid #e4eaf1;border-radius:14px;padding:0 16px}
+.ops-simple-terms summary{cursor:pointer;padding:14px 0;font-weight:800;color:#263d58}
+.ops-simple-terms ul{margin:0 0 16px;padding-inline-start:22px;color:#5f6d7e;font-size:12px;line-height:1.7}
+.ops-simple-actions{margin-top:0;padding-top:2px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.ops-simple-actions .btn{min-height:44px;border-radius:11px}
+@media(max-width:700px){
+  .ops-simple-form-grid{grid-template-columns:1fr}
+  .ops-simple-field.span-2{grid-column:auto}
+  .ops-simple-actions{grid-template-columns:1fr 1fr}
+}
