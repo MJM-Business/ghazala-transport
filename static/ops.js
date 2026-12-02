@@ -1207,7 +1207,7 @@
               <button class="btn light" type="button" data-close>${opsTr('إلغاء')}</button>
               <button class="btn light" type="button" id="printReceiptBtn">🖨️ ${opsTr('طباعة')}</button>
               <button class="btn light" type="button" id="downloadReceiptPdfBtn">📄 PDF</button>
-              <button class="btn primary">${opsTr('حفظ وإصدار البوليصة')}</button>
+              <button class="btn primary" type="button" id="saveReceiptBtn">${opsTr('حفظ وإصدار البوليصة')}</button>
             </div>
           </section>
         </form>
@@ -1284,48 +1284,53 @@
       return receiptCreatePromise;
     };
 
-    $('#printReceiptBtn')?.addEventListener('click',async()=>{
-      const button=$('#printReceiptBtn');
+    const runReceiptAction=async(action)=>{
+      const ids={
+        print:'#printReceiptBtn',
+        pdf:'#downloadReceiptPdfBtn',
+        save:'#saveReceiptBtn'
+      };
+      const selector=ids[action];
+      const button=selector?$(selector):null;
       if(button)button.disabled=true;
       try{
         const awb=await ensureReceiptShipment();
         if(!awb)return;
-        await showWaybill(awb);
-        await new Promise(resolve=>setTimeout(resolve,250));
-        await triggerWaybillParentPrint(awb);
+        if(action==='print'){
+          await showWaybill(awb);
+          await new Promise(resolve=>setTimeout(resolve,350));
+          await triggerWaybillParentPrint(awb);
+          return;
+        }
+        if(action==='pdf'){
+          await triggerWaybillPdfDownload(awb);
+          return;
+        }
+        if(action==='save'){
+          closeModal();
+          page='shipments';
+          await load();
+          render();
+          return;
+        }
       }catch(err){
-        console.error('Receipt print button failed',err);
-        toast(opsTr(err?.message||'Print failed'));
+        console.error('Receipt action failed',action,err);
+        toast(opsTr(err?.message||'Action failed'));
       }finally{
-        const active=$('#printReceiptBtn');
+        const active=selector?$(selector):null;
         if(active)active.disabled=false;
       }
-    });
-
-    $('#downloadReceiptPdfBtn')?.addEventListener('click',async()=>{
-      const button=$('#downloadReceiptPdfBtn');
-      if(button)button.disabled=true;
-      try{
-        const awb=await ensureReceiptShipment();
-        if(!awb)return;
-        await triggerWaybillPdfDownload(awb);
-      }catch(err){
-        console.error('Receipt PDF button failed',err);
-        toast(opsTr(err?.message||'PDF download failed'));
-      }finally{
-        const active=$('#downloadReceiptPdfBtn');
-        if(active)active.disabled=false;
-      }
-    });
-
-    f.onsubmit=async e=>{
-      e.preventDefault();
-      const awb=await ensureReceiptShipment();
-      if(!awb)return;
-      closeModal();
-      page='shipments';
-      render();
     };
+
+    const printBtn=$('#printReceiptBtn');
+    const pdfBtn=$('#downloadReceiptPdfBtn');
+    const saveBtn=$('#saveReceiptBtn');
+    if(printBtn)printBtn.onclick=()=>runReceiptAction('print');
+    if(pdfBtn)pdfBtn.onclick=()=>runReceiptAction('pdf');
+    if(saveBtn)saveBtn.onclick=()=>runReceiptAction('save');
+
+    // Prevent accidental native form submission; all actions are explicit above.
+    f.onsubmit=e=>e.preventDefault();
   }
   function wireModal(){if(typeof window.wireModal==='function')window.wireModal();else $$('[data-close]',$('#modalRoot')).forEach(b=>b.onclick=closeModal)}
   function gps(callback){if(!navigator.geolocation)return toast(opsTr('الموقع غير متاح في هذا المتصفح'));navigator.geolocation.getCurrentPosition(p=>callback(p.coords.latitude.toFixed(6),p.coords.longitude.toFixed(6)),()=>toast(opsTr('تعذر الحصول على GPS. تحقق من HTTPS وصلاحية الموقع.')),{enableHighAccuracy:true,timeout:15000,maximumAge:10000})}
