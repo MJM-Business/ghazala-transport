@@ -2991,6 +2991,7 @@ async function wireCustomerCreateShipment(){
 
     const payload=Object.fromEntries(new FormData(form));
     payload.notification_language=currentLang;
+    payload.document_language=currentLang;
     payload.promo_code=String(payload.promo_code||'').trim().toUpperCase();
     payload.pricing_size_code=String(payload.pricing_size_code||'').trim().toUpperCase();
     payload.origin=originValue;
