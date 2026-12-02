@@ -1242,6 +1242,7 @@
         return null;
       }
       const data=Object.fromEntries(new FormData(f));
+      data.document_language=currentLang;
       data.driver_id=data.driver_id||null;
       if(Object.prototype.hasOwnProperty.call(data,'customer_user_id')){
         const owner=String(data.customer_user_id||'').trim();
@@ -2528,7 +2529,6 @@
       e.preventDefault();
       const button=form.querySelector('button.btn.primary');button.disabled=true;
       const payload=Object.fromEntries(new FormData(form));
-    payload.document_language=currentLang;
       try{
         await api(`/api/branches/${encodeURIComponent(branch.id)}/pos-user`,{method:'POST',body:JSON.stringify(payload)});
         root.innerHTML=`<div class="modal-backdrop"><section class="modal ops-modal" style="max-width:560px">
