@@ -8933,3 +8933,35 @@ body.guest .ghz-install-close{position:absolute;top:-10px;right:-8px;width:28px;
     font-size:12px;
   }
 }
+
+
+/* Refined shipment receipt title badge */
+.ops-receipt-title{
+  grid-area:title;
+  justify-self:center;
+  min-width:280px;
+  padding:12px 28px;
+  border-radius:14px;
+  background:linear-gradient(135deg,#173b63 0%,#244f7d 100%);
+  color:#fff;
+  font-size:20px;
+  line-height:1.1;
+  font-weight:800;
+  text-align:center;
+  letter-spacing:.1px;
+  box-shadow:0 8px 18px rgba(19,48,82,.18);
+  border:1px solid rgba(255,255,255,.08);
+}
+.ops-receipt-title::before,
+.ops-receipt-title::after{
+  display:none!important;
+  content:none!important;
+}
+@media(max-width:700px){
+  .ops-receipt-title{
+    min-width:220px;
+    padding:11px 22px;
+    font-size:18px;
+    border-radius:12px;
+  }
+}
