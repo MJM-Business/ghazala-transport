@@ -167,6 +167,8 @@ function createPanel(){
    ['shipment_price','cod','pieces','weight','length_cm','width_cm','height_cm'].forEach(k=>data[k]=Number(data[k]||0));
    if(data.payment_method!=='cod')data.cod=0;
    data.pos_device_id=deviceId;
+   data.notification_language=lang;
+   data.document_language=lang;
    const created=await api('/api/shipments',{method:'POST',body:JSON.stringify(data)});
    const waCreate=whatsappResultText(created);
    if(statusBox){statusBox.className=waCreate&&waCreate!=='WhatsApp: Sent'?'create-status error':'create-status ok';statusBox.textContent='Shipment saved: '+created.awb+(waCreate?' · '+waCreate:'')}
