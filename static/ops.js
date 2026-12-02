@@ -2528,6 +2528,7 @@
       e.preventDefault();
       const button=form.querySelector('button.btn.primary');button.disabled=true;
       const payload=Object.fromEntries(new FormData(form));
+    payload.document_language=currentLang;
       try{
         await api(`/api/branches/${encodeURIComponent(branch.id)}/pos-user`,{method:'POST',body:JSON.stringify(payload)});
         root.innerHTML=`<div class="modal-backdrop"><section class="modal ops-modal" style="max-width:560px">
