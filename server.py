@@ -5138,37 +5138,113 @@ def generate_waybill_pdf(shipment, waybill, tracking_url):
     pdf=canvas.Canvas(out,pagesize=A4)
     page_w,page_h=A4
     font=_pdf_font_name()
+    bold="Helvetica-Bold"
+    navy=(0.015,0.176,0.302)
+    navy2=(0.02,0.245,0.42)
+    orange=(1.0,0.56,0.06)
+    pale=(0.965,0.975,0.985)
+    line=(0.72,0.77,0.82)
+    dark=(0.08,0.10,0.12)
+
     pdf.setTitle(f'Ghazala Waybill {waybill["waybill_number"]}')
-    _draw_pdf_logo(pdf,18*mm,page_h-33*mm,18*mm,18*mm)
-    pdf.setFont(font,17)
-    pdf.drawString(42*mm,page_h-20*mm,"GHAZALA TRANSPORT")
-    pdf.setFont(font,9)
-    pdf.drawString(42*mm,page_h-26*mm,"Electronic Waybill")
-    pdf.setFont(font,11)
-    pdf.drawRightString(page_w-18*mm,page_h-20*mm,_pdf_display(waybill["waybill_number"]))
-    pdf.drawRightString(page_w-18*mm,page_h-26*mm,_pdf_display(shipment["awb"]))
-    pdf.line(18*mm,page_h-36*mm,page_w-18*mm,page_h-36*mm)
 
-    def row(label,value,y):
-        pdf.setFont(font,8)
-        pdf.drawString(18*mm,y,label)
-        pdf.setFont(font,10)
-        pdf.drawString(58*mm,y,_pdf_display(value)[:90])
-        return y-7*mm
+    # Header
+    _draw_pdf_logo(pdf,15*mm,page_h-34*mm,22*mm,22*mm)
+    pdf.setFillColorRGB(*dark)
+    pdf.setFont(bold,19)
+    pdf.drawString(44*mm,page_h-20*mm,"GHAZALA TRANSPORT")
+    pdf.setFillColorRGB(.32,.32,.32)
+    pdf.setFont(bold,9.5)
+    pdf.drawString(44*mm,page_h-27*mm,"Electronic Waybill")
 
-    y=page_h-47*mm
-    fields=(
+    pdf.setFillColorRGB(*dark)
+    pdf.setFont(bold,11)
+    pdf.drawRightString(page_w-15*mm,page_h-20*mm,_pdf_display(waybill["waybill_number"]))
+    pdf.drawRightString(page_w-15*mm,page_h-27*mm,_pdf_display(shipment["awb"]))
+    pdf.setStrokeColorRGB(*navy)
+    pdf.setLineWidth(1.2)
+    pdf.line(15*mm,page_h-39*mm,page_w-15*mm,page_h-39*mm)
+
+    def value_text(value):
+        return _pdf_display(value)[:80]
+
+    def section(title, rows, y, icon=None):
+        x=15*mm
+        w=page_w-30*mm
+        header_h=10*mm
+        row_h=7.2*mm
+        total_h=header_h+row_h*len(rows)
+
+        pdf.setStrokeColorRGB(.72,.79,.85)
+        pdf.setFillColorRGB(1,1,1)
+        pdf.roundRect(x,y-total_h,w,total_h,3*mm,fill=1,stroke=1)
+
+        pdf.setFillColorRGB(*navy)
+        pdf.roundRect(x,y-header_h,w,header_h,3*mm,fill=1,stroke=0)
+        pdf.rect(x,y-header_h,w,header_h-3*mm,fill=1,stroke=0)
+        pdf.setFillColorRGB(*orange)
+        pdf.saveState()
+        p=pdf.beginPath()
+        p.moveTo(x+w-12*mm,y)
+        p.lineTo(x+w-8.5*mm,y)
+        p.lineTo(x+w-14*mm,y-header_h)
+        p.lineTo(x+w-17.5*mm,y-header_h)
+        p.close()
+        pdf.drawPath(p,fill=1,stroke=0)
+        pdf.restoreState()
+
+        pdf.setFillColorRGB(1,1,1)
+        pdf.setFont(bold,12)
+        pdf.drawString(x+7*mm,y-6.8*mm,title)
+
+        body_top=y-header_h
+        label_w=55*mm
+        for i,(label,value) in enumerate(rows):
+            top=body_top-i*row_h
+            bottom=top-row_h
+            if i % 2 == 0:
+                pdf.setFillColorRGB(*pale)
+                pdf.rect(x+.4*mm,bottom,w-.8*mm,row_h,fill=1,stroke=0)
+            pdf.setStrokeColorRGB(*line)
+            pdf.setLineWidth(.35)
+            if i:
+                pdf.line(x+3*mm,top,x+w-3*mm,top)
+            pdf.line(x+label_w,bottom,x+label_w,top)
+
+            pdf.setFillColorRGB(*dark)
+            pdf.setFont(bold,8.7)
+            pdf.drawString(x+5*mm,bottom+2.2*mm,label)
+            pdf.setFont(font,9.5)
+            text=value_text(value)
+            if any("\u0600"<=ch<="\u06ff" for ch in str(value or "")):
+                pdf.drawRightString(x+w-5*mm,bottom+2.1*mm,text)
+            else:
+                pdf.drawString(x+label_w+5*mm,bottom+2.1*mm,text)
+
+        return y-total_h-6*mm
+
+    y=page_h-50*mm
+    y=section("Sender Details",(
         ("Sender",shipment.get("sender_name")),
         ("Sender mobile",shipment.get("sender_phone")),
         ("Sender address",shipment.get("sender_address")),
+    ),y)
+
+    y=section("Receiver Details",(
         ("Recipient",shipment.get("recipient")),
         ("Recipient mobile",shipment.get("phone")),
         ("Recipient address",shipment.get("recipient_address")),
+    ),y)
+
+    y=section("Route / Offices",(
         ("Origin city",shipment.get("origin")),
         ("Destination city",shipment.get("destination")),
         ("Issuing office",shipment.get("origin_office") or shipment.get("origin_office_code")),
         ("Receiving office",shipment.get("destination_office") or shipment.get("recipient_branch")),
         ("Courier",shipment.get("driver_name") or "Unassigned"),
+    ),y)
+
+    y=section("Shipment Details",(
         ("Parcels",shipment.get("pieces")),
         ("Parcel size",shipment.get("pricing_size_code") or "—"),
         ("Weight",f'{shipment.get("weight") or 0} kg'),
@@ -5176,21 +5252,30 @@ def generate_waybill_pdf(shipment, waybill, tracking_url):
         ("Shipping value",f'{shipment.get("total_fee") or 0} SAR'),
         ("Payment status",shipment.get("payment_status")),
         ("Created",shipment.get("created_at")),
-    )
-    for label,value in fields:
-        if y<58*mm:
-            pdf.showPage()
-            y=page_h-25*mm
-        y=row(label,value,y)
+    ),y)
 
-    barcode=code128.Code128(str(shipment["awb"]),barHeight=14*mm,barWidth=.36*mm,humanReadable=True)
-    barcode.drawOn(pdf,18*mm,20*mm)
-    _draw_qr_pdf(pdf,tracking_url,page_w-49*mm,16*mm,30*mm)
+    # Barcode / tracking block
+    footer_y=17*mm
+    pdf.setStrokeColorRGB(.66,.72,.78)
+    pdf.setLineWidth(.5)
+    pdf.line(page_w/2+7*mm,footer_y,page_w/2+7*mm,footer_y+35*mm)
+
+    barcode=code128.Code128(str(shipment["awb"]),barHeight=18*mm,barWidth=.42*mm,humanReadable=False)
+    barcode.drawOn(pdf,22*mm,footer_y+10*mm)
+    pdf.setFillColorRGB(*dark)
+    pdf.setFont(bold,12)
+    pdf.drawCentredString(58*mm,footer_y+4*mm,_pdf_display(shipment["awb"]))
+
+    _draw_qr_pdf(pdf,tracking_url,page_w-55*mm,footer_y+3*mm,32*mm)
     pdf.setFont(font,7)
-    pdf.drawRightString(page_w-18*mm,11*mm,"Scan QR to track shipment")
+    pdf.drawCentredString(page_w-39*mm,footer_y,"Scan QR to track shipment")
+
+    pdf.setStrokeColorRGB(*navy)
+    pdf.setLineWidth(1.1)
+    pdf.line(15*mm,10*mm,page_w-15*mm,10*mm)
+
     pdf.save()
     return out.getvalue()
-
 
 def generate_stickers_pdf(shipment, stickers, tracking_url):
     try:
