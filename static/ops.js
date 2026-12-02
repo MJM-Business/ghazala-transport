@@ -1270,7 +1270,10 @@
           if(!awb)throw new Error('Shipment AWB was not returned');
           f.dataset.savedAwb=awb;
           toast(`${opsTr('تم إنشاء الشحنة')} ${awb}`);
-          await load();
+          try{
+            const fresh=await api('/api/shipments');
+            if(Array.isArray(fresh))shipments=fresh;
+          }catch(_){}
           return awb;
         }catch(err){
           receiptCreatePromise=null;
@@ -1288,9 +1291,14 @@
         const awb=await ensureReceiptShipment();
         if(!awb)return;
         await showWaybill(awb);
+        await new Promise(resolve=>setTimeout(resolve,250));
         await triggerWaybillParentPrint(awb);
+      }catch(err){
+        console.error('Receipt print button failed',err);
+        toast(opsTr(err?.message||'Print failed'));
       }finally{
-        if(button?.isConnected)button.disabled=false;
+        const active=$('#printReceiptBtn');
+        if(active)active.disabled=false;
       }
     });
 
@@ -1301,8 +1309,12 @@
         const awb=await ensureReceiptShipment();
         if(!awb)return;
         await triggerWaybillPdfDownload(awb);
+      }catch(err){
+        console.error('Receipt PDF button failed',err);
+        toast(opsTr(err?.message||'PDF download failed'));
       }finally{
-        if(button?.isConnected)button.disabled=false;
+        const active=$('#downloadReceiptPdfBtn');
+        if(active)active.disabled=false;
       }
     });
 
