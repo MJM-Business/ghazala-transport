@@ -8597,7 +8597,7 @@ body.guest .ghz-flow-stage[data-flow-active="2"] .ghz-flow-truck{left:59%;opacit
 body.guest .ghz-flow-stage[data-flow-active="3"] .ghz-flow-truck{left:79%;opacity:1;transform:translateX(-50%) scale(1)}
 body.guest .ghz-flow-stage[data-flow-active="3"] .ghz-flow-box{left:84%;bottom:189px}
 body.guest .ghz-flow-stage[data-flow-active="3"] .ghz-flow-check{opacity:1;transform:scale(1)}
-@keyframes ghzRoad{to{transform:translateX(42px)}}
+@keyframes ghzRoad{from{transform:translateX(0)}to{transform:translateX(-42px)}}
 @media(max-width:920px){body.guest .ghz-flow{grid-template-columns:1fr;padding:24px}.ghz-flow-stage{min-height:430px}}
 @media(max-width:600px){body.guest .ghz-flow{margin-top:34px;padding:18px;border-radius:20px}.ghz-flow-copy h2{font-size:27px}.ghz-flow-tabs{grid-template-columns:1fr!important}.ghz-flow-stage{min-height:390px!important}.ghz-flow-hub{width:74px;height:76px}.hub-origin{left:5%!important}.hub-destination{right:5%!important}.ghz-flow-truck{width:104px}.truck-body{width:67px!important}.ghz-flow-status{padding:18px 19px}}
 @media(prefers-reduced-motion:reduce){body.guest .ghz-flow *{animation:none!important;transition:none!important}}
