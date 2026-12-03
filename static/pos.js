@@ -174,7 +174,7 @@ function createPanel(){
    if(statusBox){statusBox.className=waCreate&&waCreate!=='WhatsApp: Sent'?'create-status error':'create-status ok';statusBox.textContent='Shipment saved: '+created.awb+(waCreate?' · '+waCreate:'')}
    toast(t('created')+': '+created.awb+(waCreate?' · '+waCreate:''));
    await refresh();
-   showSuccess(created.awb);
+   showSuccess(created.awb,created.documents);
    setTimeout(function(){printWaybill(created.awb)},250);
  }catch(err){
    const message='Create failed: '+(err&&err.message?err.message:String(err));
@@ -193,11 +193,21 @@ function createPanel(){
  }
  f.onsubmit=function(e){e.preventDefault();saveAndPrint();return false};
 }
-function showSuccess(awb){
+function showSuccess(awb,documents){
  const panel=$('#panel');if(!panel)return;
- panel.innerHTML='<div class="success-card"><div class="success-icon">✓</div><h2>'+esc(t('createdTitle'))+'</h2><div class="success-awb">'+esc(awb)+'</div><p>'+esc(t('printSent'))+'</p><button id="newShipmentBtn" class="btn primary">'+esc(t('newAgain'))+'</button><button id="reprintBtn" class="btn light">'+esc(t('printAgain'))+'</button></div>';
+ const stickers=Array.isArray(documents&&documents.stickers)?documents.stickers:[];
+ const multiple=stickers.length>1;
+ const cartonList=multiple?'<div class="carton-serials"><strong>'+(lang==='ar'?'أرقام الكراتين':'Carton Serials')+'</strong>'+stickers.map(s=>'<span>'+esc(s.sticker_number)+'</span>').join('')+'</div>':'';
+ panel.innerHTML='<div class="success-card"><div class="success-icon">✓</div><h2>'+esc(t('createdTitle'))+'</h2><div class="success-awb">'+esc(awb)+'</div><p>'+esc(t('printSent'))+'</p>'+cartonList+'<button id="newShipmentBtn" class="btn primary">'+esc(t('newAgain'))+'</button><button id="reprintBtn" class="btn light">'+esc(t('printAgain'))+'</button>'+(multiple?'<button id="printCartonsBtn" class="btn orange">'+esc(lang==='ar'?'طباعة ملصقات الكراتين':'Print Carton Labels')+'</button>':'')+'</div>';
  $('#newShipmentBtn').onclick=()=>{posView='create';render()};
  $('#reprintBtn').onclick=()=>printWaybill(awb);
+ const cartonBtn=$('#printCartonsBtn');
+ if(cartonBtn)cartonBtn.onclick=()=>printCartonLabels(awb);
+}
+function printCartonLabels(awb){
+ const url='/api/shipments/'+encodeURIComponent(awb)+'/stickers/pdf';
+ const popup=window.open(url,'_blank');
+ if(!popup)location.href=url;
 }
 function recordDateKey(row){
  const raw=String(row.pos_created_at||row.created_at||'').trim();
