@@ -5354,76 +5354,104 @@ def generate_waybill_pdf(shipment, waybill, tracking_url):
     return out.getvalue()
 
 def generate_stickers_pdf(shipment, stickers, tracking_url):
-    """Generate one carton label per parcel.
-
-    The shipment AWB remains the master tracking identity. Each carton receives
-    its own unique serial and Code128 barcode; carton labels deliberately do
-    not duplicate the shipment QR code.
-    """
+    """Generate carton labels on A4, four labels per page with cut guides."""
     try:
         from reportlab.pdfgen import canvas
+        from reportlab.lib.pagesizes import A4
         from reportlab.lib.units import mm
         from reportlab.graphics.barcode import code128
     except ImportError as exc:
         raise ImportError("Install reportlab to generate sticker PDFs.") from exc
 
-    page=(100*mm,150*mm)
+    page_w,page_h=A4
     out=io.BytesIO()
-    pdf=canvas.Canvas(out,pagesize=page)
+    pdf=canvas.Canvas(out,pagesize=A4)
     font=_pdf_font_name()
     office=shipment.get("destination_office") or shipment.get("recipient_branch") or shipment.get("destination")
 
-    for sticker in stickers:
-        w,h=page
+    # Full A4 divided into four equal cutting areas.
+    label_w=page_w/2
+    label_h=page_h/2
+    inner=7*mm
+
+    def cut_guides():
+        pdf.saveState()
+        pdf.setStrokeColorRGB(.25,.25,.25)
+        pdf.setLineWidth(.8)
+        pdf.setDash(4,4)
+        pdf.line(page_w/2,0,page_w/2,page_h)
+        pdf.line(0,page_h/2,page_w,page_h/2)
+        pdf.restoreState()
+
+    def draw_label(sticker,x,y):
         serial=str(sticker["sticker_number"])
-        _draw_pdf_logo(pdf,8*mm,h-27*mm,18*mm,18*mm)
-        pdf.setFont(font,12)
-        pdf.drawString(30*mm,h-15*mm,"GHAZALA TRANSPORT")
-        pdf.setFont(font,7)
-        pdf.drawString(30*mm,h-21*mm,"CARTON LABEL")
-        pdf.line(8*mm,h-31*mm,w-8*mm,h-31*mm)
+        left=x+inner
+        right=x+label_w-inner
+        top=y+label_h-inner
 
-        # Carton identity is independent from the master shipment tracking code.
-        pdf.setFont(font,7)
-        pdf.drawString(8*mm,h-40*mm,"CARTON SERIAL")
-        pdf.setFont(font,15)
-        pdf.drawString(8*mm,h-48*mm,_pdf_display(serial))
-        pdf.setFont(font,13)
-        pdf.drawRightString(w-8*mm,h-48*mm,f'{sticker["parcel_number"]} / {sticker["total_parcels"]}')
+        # Header
+        _draw_pdf_logo(pdf,left,top-18*mm,14*mm,14*mm)
+        pdf.setFont(font,10.5)
+        pdf.drawString(left+19*mm,top-6*mm,"GHAZALA TRANSPORT")
+        pdf.setFont(font,6.5)
+        pdf.drawString(left+19*mm,top-12*mm,"CARTON LABEL")
+        pdf.setLineWidth(.6)
+        pdf.line(left,top-22*mm,right,top-22*mm)
 
-        pdf.setFont(font,7)
-        pdf.drawString(8*mm,h-58*mm,"MASTER SHIPMENT")
-        pdf.setFont(font,10)
-        pdf.drawString(8*mm,h-65*mm,_pdf_display(shipment["awb"]))
+        # Carton identity
+        pdf.setFont(font,6.5)
+        pdf.drawString(left,top-31*mm,"CARTON SERIAL")
+        pdf.setFont(font,12.5)
+        pdf.drawString(left,top-39*mm,_pdf_display(serial))
+        pdf.setFont(font,10.5)
+        pdf.drawRightString(right,top-39*mm,f'{sticker["parcel_number"]} / {sticker["total_parcels"]}')
 
-        pdf.setFont(font,7)
-        pdf.drawString(8*mm,h-76*mm,"Recipient")
-        pdf.setFont(font,10)
-        pdf.drawString(8*mm,h-83*mm,_pdf_display(shipment.get("recipient"))[:45])
-        pdf.setFont(font,8)
-        pdf.drawString(8*mm,h-90*mm,_pdf_display(shipment.get("phone"))[:45])
+        # Master shipment
+        pdf.setFont(font,6.5)
+        pdf.drawString(left,top-49*mm,"MASTER SHIPMENT")
+        pdf.setFont(font,9)
+        pdf.drawString(left,top-56*mm,_pdf_display(shipment["awb"]))
 
-        pdf.setFont(font,7)
-        pdf.drawString(8*mm,h-101*mm,"Destination")
-        pdf.setFont(font,11)
-        pdf.drawString(8*mm,h-108*mm,_pdf_display(shipment.get("destination"))[:35])
-        pdf.setFont(font,8)
-        pdf.drawString(8*mm,h-115*mm,_pdf_display(office)[:45])
+        # Recipient
+        pdf.setFont(font,6.5)
+        pdf.drawString(left,top-66*mm,"Recipient")
+        pdf.setFont(font,8.8)
+        pdf.drawString(left,top-73*mm,_pdf_display(shipment.get("recipient"))[:28])
+        pdf.setFont(font,7.5)
+        pdf.drawString(left,top-80*mm,_pdf_display(shipment.get("phone"))[:28])
 
-        # Unique carton barcode. The encoded value is the carton serial, not AWB.
+        # Destination
+        pdf.setFont(font,6.5)
+        pdf.drawString(left,top-90*mm,"Destination")
+        pdf.setFont(font,8.8)
+        pdf.drawString(left,top-97*mm,_pdf_display(shipment.get("destination"))[:24])
+        pdf.setFont(font,7.2)
+        pdf.drawString(left,top-103*mm,_pdf_display(office)[:28])
+
+        # Barcode isolated in lower zone so it cannot overlap text.
         barcode=code128.Code128(
             serial,
-            barHeight=18*mm,barWidth=.28*mm,humanReadable=False
+            barHeight=15*mm,
+            barWidth=.20*mm,
+            humanReadable=False
         )
-        barcode.drawOn(pdf,8*mm,23*mm)
-        pdf.setFont(font,9)
-        pdf.drawCentredString(w/2,18*mm,_pdf_display(serial))
+        barcode_y=y+20*mm
+        barcode.drawOn(pdf,left,barcode_y)
+        pdf.setFont(font,7.5)
+        pdf.drawCentredString(x+label_w/2,barcode_y-5*mm,_pdf_display(serial))
 
-        instruction=sticker.get("special_instructions") or shipment.get("package_description") or ""
-        if instruction:
-            pdf.setFont(font,6.5)
-            pdf.drawString(8*mm,10*mm,_pdf_display(instruction)[:70])
-
+    for page_start in range(0,len(stickers),4):
+        page_items=stickers[page_start:page_start+4]
+        # Quadrants: top-left, top-right, bottom-left, bottom-right.
+        slots=[
+            (0,page_h/2),
+            (page_w/2,page_h/2),
+            (0,0),
+            (page_w/2,0),
+        ]
+        for sticker,(x,y) in zip(page_items,slots):
+            draw_label(sticker,x,y)
+        cut_guides()
         pdf.showPage()
 
     pdf.save()
