@@ -1207,6 +1207,7 @@
               <button class="btn light" type="button" data-close>${opsTr('إلغاء')}</button>
               <button class="btn light" type="button" id="printReceiptBtn">🖨️ ${opsTr('طباعة')}</button>
               <button class="btn light" type="button" id="downloadReceiptPdfBtn">📄 PDF</button>
+              <button class="btn light" type="button" id="printCartonLabelsBtn" hidden>▥ ${currentLang==='ar'?'طباعة ملصقات الكراتين':'Print Carton Labels'}</button>
               <button class="btn primary" type="button" id="saveReceiptBtn">${opsTr('حفظ وإصدار البوليصة')}</button>
             </div>
           </section>
@@ -1215,7 +1216,12 @@
     </div>`;
 
     wireModal();localizeNow($('#modalRoot'));const f=$('#createForm');
-    f.addEventListener('input',()=>refreshQuote($('#modalRoot')));
+    const syncCartonLabelButton=()=>{
+      const cartonBtn=$('#printCartonLabelsBtn');
+      if(cartonBtn)cartonBtn.hidden=Number(f.elements.pieces?.value||1)<=1;
+    };
+    f.addEventListener('input',()=>{refreshQuote($('#modalRoot'));syncCartonLabelButton()});
+    syncCartonLabelButton();
     const syncPaymentFields=()=>{
       const method=String(new FormData(f).get('payment_method')||'cod');
       const cod=method==='cod';
@@ -1289,6 +1295,7 @@
       const ids={
         print:'#printReceiptBtn',
         pdf:'#downloadReceiptPdfBtn',
+        cartons:'#printCartonLabelsBtn',
         save:'#saveReceiptBtn'
       };
       const selector=ids[action];
@@ -1303,6 +1310,10 @@
         }
         if(action==='pdf'){
           await triggerWaybillPdfDownload(awb);
+          return;
+        }
+        if(action==='cartons'){
+          await printStickers(awb);
           return;
         }
         if(action==='save'){
@@ -1323,9 +1334,11 @@
 
     const printBtn=$('#printReceiptBtn');
     const pdfBtn=$('#downloadReceiptPdfBtn');
+    const cartonBtn=$('#printCartonLabelsBtn');
     const saveBtn=$('#saveReceiptBtn');
     if(printBtn)printBtn.onclick=()=>runReceiptAction('print');
     if(pdfBtn)pdfBtn.onclick=()=>runReceiptAction('pdf');
+    if(cartonBtn)cartonBtn.onclick=()=>runReceiptAction('cartons');
     if(saveBtn)saveBtn.onclick=()=>runReceiptAction('save');
 
     // Prevent accidental native form submission; all actions are explicit above.
