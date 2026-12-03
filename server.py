@@ -5354,6 +5354,12 @@ def generate_waybill_pdf(shipment, waybill, tracking_url):
     return out.getvalue()
 
 def generate_stickers_pdf(shipment, stickers, tracking_url):
+    """Generate one carton label per parcel.
+
+    The shipment AWB remains the master tracking identity. Each carton receives
+    its own unique serial and Code128 barcode; carton labels deliberately do
+    not duplicate the shipment QR code.
+    """
     try:
         from reportlab.pdfgen import canvas
         from reportlab.lib.units import mm
@@ -5369,51 +5375,59 @@ def generate_stickers_pdf(shipment, stickers, tracking_url):
 
     for sticker in stickers:
         w,h=page
+        serial=str(sticker["sticker_number"])
         _draw_pdf_logo(pdf,8*mm,h-27*mm,18*mm,18*mm)
         pdf.setFont(font,12)
         pdf.drawString(30*mm,h-15*mm,"GHAZALA TRANSPORT")
         pdf.setFont(font,7)
-        pdf.drawString(30*mm,h-21*mm,"PARCEL LABEL")
+        pdf.drawString(30*mm,h-21*mm,"CARTON LABEL")
         pdf.line(8*mm,h-31*mm,w-8*mm,h-31*mm)
 
+        # Carton identity is independent from the master shipment tracking code.
+        pdf.setFont(font,7)
+        pdf.drawString(8*mm,h-40*mm,"CARTON SERIAL")
         pdf.setFont(font,15)
-        pdf.drawString(8*mm,h-42*mm,_pdf_display(shipment["awb"]))
-        pdf.setFont(font,14)
-        pdf.drawRightString(w-8*mm,h-42*mm,f'{sticker["parcel_number"]} of {sticker["total_parcels"]}')
-
-        pdf.setFont(font,8)
-        pdf.drawString(8*mm,h-54*mm,"Recipient")
-        pdf.setFont(font,11)
-        pdf.drawString(8*mm,h-61*mm,_pdf_display(shipment.get("recipient"))[:45])
-        pdf.setFont(font,9)
-        pdf.drawString(8*mm,h-68*mm,_pdf_display(shipment.get("phone"))[:45])
-
-        pdf.setFont(font,8)
-        pdf.drawString(8*mm,h-80*mm,"Destination")
+        pdf.drawString(8*mm,h-48*mm,_pdf_display(serial))
         pdf.setFont(font,13)
-        pdf.drawString(8*mm,h-88*mm,_pdf_display(shipment.get("destination"))[:35])
-        pdf.setFont(font,9)
-        pdf.drawString(8*mm,h-95*mm,_pdf_display(office)[:45])
+        pdf.drawRightString(w-8*mm,h-48*mm,f'{sticker["parcel_number"]} / {sticker["total_parcels"]}')
 
-        # Keep barcode and QR physically separated for thermal-label printing.
+        pdf.setFont(font,7)
+        pdf.drawString(8*mm,h-58*mm,"MASTER SHIPMENT")
+        pdf.setFont(font,10)
+        pdf.drawString(8*mm,h-65*mm,_pdf_display(shipment["awb"]))
+
+        pdf.setFont(font,7)
+        pdf.drawString(8*mm,h-76*mm,"Recipient")
+        pdf.setFont(font,10)
+        pdf.drawString(8*mm,h-83*mm,_pdf_display(shipment.get("recipient"))[:45])
+        pdf.setFont(font,8)
+        pdf.drawString(8*mm,h-90*mm,_pdf_display(shipment.get("phone"))[:45])
+
+        pdf.setFont(font,7)
+        pdf.drawString(8*mm,h-101*mm,"Destination")
+        pdf.setFont(font,11)
+        pdf.drawString(8*mm,h-108*mm,_pdf_display(shipment.get("destination"))[:35])
+        pdf.setFont(font,8)
+        pdf.drawString(8*mm,h-115*mm,_pdf_display(office)[:45])
+
+        # Unique carton barcode. The encoded value is the carton serial, not AWB.
         barcode=code128.Code128(
-            str(sticker["sticker_number"]),
-            barHeight=15*mm,barWidth=.20*mm,humanReadable=True
+            serial,
+            barHeight=18*mm,barWidth=.28*mm,humanReadable=False
         )
-        barcode.drawOn(pdf,8*mm,28*mm)
-        _draw_qr_pdf(pdf,tracking_url,w-33*mm,23*mm,25*mm)
+        barcode.drawOn(pdf,8*mm,23*mm)
+        pdf.setFont(font,9)
+        pdf.drawCentredString(w/2,18*mm,_pdf_display(serial))
 
         instruction=sticker.get("special_instructions") or shipment.get("package_description") or ""
         if instruction:
-            pdf.setFont(font,7)
-            pdf.drawString(8*mm,17*mm,_pdf_display(instruction)[:70])
-        pdf.setFont(font,6)
-        pdf.drawString(8*mm,9*mm,_pdf_display(sticker["sticker_number"]))
+            pdf.setFont(font,6.5)
+            pdf.drawString(8*mm,10*mm,_pdf_display(instruction)[:70])
+
         pdf.showPage()
 
     pdf.save()
     return out.getvalue()
-
 
 
 class Handler(BaseHTTPRequestHandler):
