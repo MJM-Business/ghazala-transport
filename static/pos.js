@@ -2,6 +2,7 @@
 const $=s=>document.querySelector(s);
 const app=$('#app'),toastEl=$('#toast');
 let me=null,shipments=[],branches=[],posView='create';
+let posRecordsSyncTimer=null;
 let lang=localStorage.getItem('ghz-pos-lang')==='ar'?'ar':'en';
 const deviceId=localStorage.getItem('ghz-pos-device-id')||('POS-'+Math.random().toString(36).slice(2,8).toUpperCase());
 window.onerror=function(message,source,line){
@@ -66,7 +67,7 @@ const TXT={
   senderPays:'Sender Pays',collection:'Collection Amount',pieces:'Pieces',createPrint:'Create Shipment & Print',dashboard:'Dashboard',totalShipments:'Total Shipments',todayShipments:'Today Shipments',todayIncome:'Today Income',selectedDate:'Selected Date',dateShipments:'Date Shipments',dateIncome:'Date Income',shipmentList:'Shipment List',noDateShipments:'No shipments for this date',
   creating:'Creating Shipment...',created:'Shipment created',createdTitle:'Shipment Created',
   printSent:'Receipt print command has been sent.',newAgain:'Create New Shipment',printAgain:'Print Again',
-  sentPrinter:'Sent to POS printer',qrError:'Could not generate',language:'Language',settings:'Settings',records:'Records',profile:'Profile & Account',name:'Name',account:'Account',branch:'Relevant Branch',save:'Save Changes',currentPassword:'Current Password',newPassword:'New Password',passwordHint:'Leave password fields empty if you do not want to change it.',recordsTitle:'Shipment Records',noRecords:'No POS shipments yet.',search:'Search AWB / recipient',backCreate:'Create Shipment',saved:'Settings saved',dispatch:'Dispatch Shipment',dispatching:'Dispatching...',dispatched:'Dispatched',dispatchConfirm:'Dispatch this shipment to the destination branch?',dispatchDone:'Shipment dispatched successfully',dispatchAll:'Dispatch All Shipments',dispatchAllConfirm:'Dispatch all of today\'s pending shipments?',dispatchAllDone:'All eligible shipments dispatched',dispatchAllNone:'No pending shipments for today',incoming:'Incoming Shipments',receive:'Shipment Received',receiving:'Receiving...',receiveConfirm:'Mark this shipment as received at this destination branch?',receiveDone:'Shipment received successfully',noIncoming:'No incoming shipments ready to receive.'
+  sentPrinter:'Sent to POS printer',qrError:'Could not generate',language:'Language',settings:'Settings',records:'Records',profile:'Profile & Account',name:'Name',account:'Account',branch:'Relevant Branch',save:'Save Changes',currentPassword:'Current Password',newPassword:'New Password',passwordHint:'Leave password fields empty if you do not want to change it.',recordsTitle:'Shipment Records',noRecords:'No POS shipments yet.',search:'Search AWB / recipient',backCreate:'Create Shipment',saved:'Settings saved',dispatch:'Dispatch Shipment',dispatching:'Dispatching...',dispatched:'Dispatched',dispatchConfirm:'Dispatch this shipment to the destination branch?',dispatchDone:'Shipment dispatched successfully',dispatchAll:'Dispatch All Shipments',dispatchAllConfirm:'Dispatch all of today\'s pending shipments?',dispatchAllDone:'All eligible shipments dispatched',dispatchAllNone:'No pending shipments for today',delivered:'Delivered',incoming:'Incoming Shipments',receive:'Shipment Received',receiving:'Receiving...',receiveConfirm:'Mark this shipment as received at this destination branch?',receiveDone:'Shipment received successfully',noIncoming:'No incoming shipments ready to receive.'
  },
  ar:{
   dedicated:'جهاز مخصص لإنشاء الشحنات',username:'اسم المستخدم',password:'كلمة المرور',login:'تسجيل الدخول',
@@ -79,7 +80,7 @@ const TXT={
   senderPays:'يدفع المرسل',collection:'مبلغ التحصيل',pieces:'عدد القطع',createPrint:'إنشاء الشحنة والطباعة',dashboard:'لوحة المعلومات',totalShipments:'إجمالي الشحنات',todayShipments:'شحنات اليوم',todayIncome:'دخل اليوم',selectedDate:'التاريخ المحدد',dateShipments:'شحنات التاريخ',dateIncome:'دخل التاريخ',shipmentList:'قائمة الشحنات',noDateShipments:'لا توجد شحنات في هذا التاريخ',
   creating:'جارٍ إنشاء الشحنة...',created:'تم إنشاء الشحنة',createdTitle:'تم إنشاء الشحنة',
   printSent:'تم إرسال أمر الطباعة.',newAgain:'إنشاء شحنة جديدة',printAgain:'طباعة مرة أخرى',
-  sentPrinter:'تم الإرسال إلى طابعة الجهاز',qrError:'تعذر إنشاء',language:'اللغة',settings:'الإعدادات',records:'السجلات',profile:'الملف والحساب',name:'الاسم',account:'الحساب',branch:'الفرع المرتبط',save:'حفظ التغييرات',currentPassword:'كلمة المرور الحالية',newPassword:'كلمة المرور الجديدة',passwordHint:'اترك حقول كلمة المرور فارغة إذا لم ترغب في تغييرها.',recordsTitle:'سجلات الشحنات',noRecords:'لا توجد شحنات POS حتى الآن.',search:'بحث برقم AWB أو المستلم',backCreate:'إنشاء شحنة',saved:'تم حفظ الإعدادات',dispatch:'ترحيل الشحنة',dispatching:'جارٍ الترحيل...',dispatched:'تم الترحيل',dispatchConfirm:'هل تريد ترحيل هذه الشحنة إلى فرع الوجهة؟',dispatchDone:'تم ترحيل الشحنة بنجاح',dispatchAll:'ترحيل جميع الشحنات',dispatchAllConfirm:'هل تريد ترحيل جميع شحنات اليوم المعلقة؟',dispatchAllDone:'تم ترحيل جميع الشحنات المؤهلة',dispatchAllNone:'لا توجد شحنات معلقة لليوم',incoming:'الشحنات الواردة',receive:'تم استلام الشحنة',receiving:'جارٍ الاستلام...',receiveConfirm:'هل تريد تأكيد استلام هذه الشحنة في فرع الوجهة؟',receiveDone:'تم استلام الشحنة بنجاح',noIncoming:'لا توجد شحنات واردة جاهزة للاستلام.'
+  sentPrinter:'تم الإرسال إلى طابعة الجهاز',qrError:'تعذر إنشاء',language:'اللغة',settings:'الإعدادات',records:'السجلات',profile:'الملف والحساب',name:'الاسم',account:'الحساب',branch:'الفرع المرتبط',save:'حفظ التغييرات',currentPassword:'كلمة المرور الحالية',newPassword:'كلمة المرور الجديدة',passwordHint:'اترك حقول كلمة المرور فارغة إذا لم ترغب في تغييرها.',recordsTitle:'سجلات الشحنات',noRecords:'لا توجد شحنات POS حتى الآن.',search:'بحث برقم AWB أو المستلم',backCreate:'إنشاء شحنة',saved:'تم حفظ الإعدادات',dispatch:'ترحيل الشحنة',dispatching:'جارٍ الترحيل...',dispatched:'تم الترحيل',dispatchConfirm:'هل تريد ترحيل هذه الشحنة إلى فرع الوجهة؟',dispatchDone:'تم ترحيل الشحنة بنجاح',dispatchAll:'ترحيل جميع الشحنات',dispatchAllConfirm:'هل تريد ترحيل جميع شحنات اليوم المعلقة؟',dispatchAllDone:'تم ترحيل جميع الشحنات المؤهلة',dispatchAllNone:'لا توجد شحنات معلقة لليوم',delivered:'تم التسليم',incoming:'الشحنات الواردة',receive:'تم استلام الشحنة',receiving:'جارٍ الاستلام...',receiveConfirm:'هل تريد تأكيد استلام هذه الشحنة في فرع الوجهة؟',receiveDone:'تم استلام الشحنة بنجاح',noIncoming:'لا توجد شحنات واردة جاهزة للاستلام.'
  }
 };
 const t=k=>(TXT[lang]&&TXT[lang][k])||TXT.en[k]||k;
@@ -138,6 +139,7 @@ function loginView(){
 }
 async function refresh(){const [auth,br]=await Promise.all([api('/api/me'),api('/api/public/branch-directory')]);me=auth.user;branches=Array.isArray(br)?br:(br.branches||[]);if(me&&canUsePos(me)){try{shipments=await api('/api/shipments')}catch(_){shipments=[]}}}
 function shell(){
+ if(posRecordsSyncTimer){clearTimeout(posRecordsSyncTimer);posRecordsSyncTimer=null;}
  applyLanguage();
  app.innerHTML='<header class="top"><div class="top-brand-mark"><img src="/ghazala-logo.png?v=2" alt="Ghazala Transport"></div><div class="identity"><b>Ghazala POS</b><small>'+esc(userBranch(me))+' · '+esc(deviceId)+'</small></div><div class="top-controls">'+languageSelect()+'<button id="logout" class="btn light logout">'+esc(t('logout'))+'</button></div></header><div class="pos-nav"><button class="nav-btn '+(posView==='dashboard'?'active':'')+'" data-pos-view="dashboard">'+esc(t('dashboard'))+'</button><button class="nav-btn '+(posView==='create'?'active':'')+'" data-pos-view="create">'+esc(t('backCreate'))+'</button><button class="nav-btn '+(posView==='records'?'active':'')+'" data-pos-view="records">'+esc(t('records'))+'</button><button class="nav-btn '+(posView==='settings'?'active':'')+'" data-pos-view="settings">'+esc(t('settings'))+'</button></div><div class="content"><section id="panel" class="panel"></section></div>';
  bindLanguage();
@@ -275,26 +277,55 @@ async function dashboardPanel(){
  }
 }
 async function recordsPanel(){
+ if(posRecordsSyncTimer){clearTimeout(posRecordsSyncTimer);posRecordsSyncTimer=null;}
  const panel=$('#panel');if(!panel)return;
  panel.innerHTML='<div class="section-title">'+esc(t('recordsTitle'))+'</div><div class="mini-actions" style="margin-bottom:10px"><button id="dispatchAllBtn" class="btn orange" type="button">'+esc(t('dispatchAll'))+'</button><button id="refreshRecordsBtn" class="btn light" type="button">Refresh Records</button></div><label class="field"><span>'+esc(t('search'))+'</span><input id="recordSearch" placeholder="GHZ-..."></label><div class="section-title" style="margin-top:18px">'+esc(t('incoming'))+'</div><div id="incomingList" class="shipment-list"><div class="empty">...</div></div><div class="section-title" style="margin-top:18px">'+esc(t('recordsTitle'))+'</div><div id="recordList" class="shipment-list"><div class="empty">...</div></div>';
  try{
-   const rows=await api('/api/pos/records');
-   const incoming=(Array.isArray(shipments)?shipments:[]).filter(s=>s&&s.can_receive_at_branch);
+   let rows=await api('/api/pos/records');
+   let incoming=(Array.isArray(shipments)?shipments:[]).filter(s=>s&&s.can_receive_at_branch);
+
+   const isDeliveredStatus=status=>{
+     const value=String(status||'').trim().toLowerCase();
+     return value.includes('delivered')||value.includes('تم الاستلام')||value.includes('تم التسليم');
+   };
+   const isDispatchedStatus=s=>{
+     const value=String((s&&s.status)||'').toLowerCase();
+     return !!(s&&s.dispatched_at)||value.includes('الترحيل')||value.includes('dispatch')||value.includes('in transit')||value.includes('قيد النقل')||value.includes('في الطريق')||isDeliveredStatus(value);
+   };
+
    const drawIncoming=()=>{
-     $('#incomingList').innerHTML=incoming.length?incoming.map(s=>'<article class="shipment"><div class="shipment-head"><div><div class="awb">'+esc(s.awb)+'</div><b>'+esc(s.recipient||'')+'</b></div><span class="badge">'+esc(s.status||'')+'</span></div><p>'+esc(localCity(s.origin||''))+' → '+esc(localCity(s.destination||''))+' · '+esc(s.phone||'')+'</p><div class="record-meta"><span>'+esc(s.payment_status||'')+'</span><span>'+esc(s.package_description||'')+'</span></div><div class="mini-actions"><button class="btn orange" data-receive-shipment="'+esc(s.awb)+'">'+esc(t('receive'))+'</button></div></article>').join(''):'<div class="empty">'+esc(t('noIncoming'))+'</div>';
+     const target=$('#incomingList');if(!target)return;
+     target.innerHTML=incoming.length?incoming.map(s=>'<article class="shipment"><div class="shipment-head"><div><div class="awb">'+esc(s.awb)+'</div><b>'+esc(s.recipient||'')+'</b></div><span class="badge">'+esc(s.status||'')+'</span></div><p>'+esc(localCity(s.origin||''))+' → '+esc(localCity(s.destination||''))+' · '+esc(s.phone||'')+'</p><div class="record-meta"><span>'+esc(s.payment_status||'')+'</span><span>'+esc(s.package_description||'')+'</span></div><div class="mini-actions"><button class="btn orange" data-receive-shipment="'+esc(s.awb)+'">'+esc(t('receive'))+'</button></div></article>').join(''):'<div class="empty">'+esc(t('noIncoming'))+'</div>';
      document.querySelectorAll('[data-receive-shipment]').forEach(b=>b.onclick=()=>receiveShipment(b.dataset.receiveShipment,b));
    };
-   const draw=()=>{const searchEl=$('#recordSearch');const q=String((searchEl&&searchEl.value)||'').trim().toLowerCase();const data=rows.filter(s=>!q||[s.awb,s.recipient,s.phone].some(v=>String(v||'').toLowerCase().includes(q)));$('#recordList').innerHTML=data.length?data.map(s=>{const dispatched=!!s.dispatched_at||String(s.status||'').includes('الترحيل')||String(s.status||'').toLowerCase().includes('dispatch');return '<article class="shipment"><div class="shipment-head"><div><div class="awb">'+esc(s.awb)+'</div><b>'+esc(s.recipient||'')+'</b></div><span class="badge">'+esc(s.status||'')+'</span></div><p>'+esc(localCity(s.origin||''))+' → '+esc(localCity(s.destination||''))+' · '+esc(s.phone||'')+'</p><div class="record-meta"><span>'+esc(s.pos_created_at||s.created_at||'')+'</span><span>Prints: '+esc(s.print_count||0)+'</span><span>'+esc(s.payment_status||'')+'</span></div><div class="mini-actions"><button class="btn light" data-record-print="'+esc(s.awb)+'">'+esc(t('printAgain'))+'</button><button class="btn light" data-edit-shipment="'+esc(s.awb)+'">'+esc(t('editShipment'))+'</button>'+(dispatched?'<button class="btn dispatched-btn" disabled>'+esc(t('dispatched'))+'</button>':'<button class="btn orange" data-dispatch="'+esc(s.awb)+'">'+esc(t('dispatch'))+'</button>')+'</div></article>'}).join(''):'<div class="empty">'+esc(t('noRecords'))+'</div>';document.querySelectorAll('[data-record-print]').forEach(b=>b.onclick=()=>printWaybill(b.dataset.recordPrint));document.querySelectorAll('[data-edit-shipment]').forEach(b=>b.onclick=()=>editShipment(b.dataset.editShipment,rows));document.querySelectorAll('[data-dispatch]').forEach(b=>b.onclick=()=>dispatchShipment(b.dataset.dispatch,b))};
+
+   const draw=()=>{
+     const list=$('#recordList');if(!list)return;
+     const searchEl=$('#recordSearch');
+     const q=String((searchEl&&searchEl.value)||'').trim().toLowerCase();
+     const data=rows.filter(s=>!q||[s.awb,s.recipient,s.phone].some(v=>String(v||'').toLowerCase().includes(q)));
+     list.innerHTML=data.length?data.map(s=>{
+       const delivered=isDeliveredStatus(s.status);
+       const dispatched=isDispatchedStatus(s);
+       const stateButton=delivered
+         ?'<button class="btn delivered-btn" disabled>'+esc(t('delivered'))+'</button>'
+         :(dispatched?'<button class="btn dispatched-btn" disabled>'+esc(t('dispatched'))+'</button>':'<button class="btn orange" data-dispatch="'+esc(s.awb)+'">'+esc(t('dispatch'))+'</button>');
+       const editButton=delivered?'':'<button class="btn light" data-edit-shipment="'+esc(s.awb)+'">'+esc(t('editShipment'))+'</button>';
+       return '<article class="shipment"><div class="shipment-head"><div><div class="awb">'+esc(s.awb)+'</div><b>'+esc(s.recipient||'')+'</b></div><span class="badge '+(delivered?'delivered-badge':'')+'">'+esc(s.status||'')+'</span></div><p>'+esc(localCity(s.origin||''))+' → '+esc(localCity(s.destination||''))+' · '+esc(s.phone||'')+'</p><div class="record-meta"><span>'+esc(s.pos_created_at||s.created_at||'')+'</span><span>Prints: '+esc(s.print_count||0)+'</span><span>'+esc(s.payment_status||'')+'</span></div><div class="mini-actions"><button class="btn light" data-record-print="'+esc(s.awb)+'">'+esc(t('printAgain'))+'</button>'+editButton+stateButton+'</div></article>';
+     }).join(''):'<div class="empty">'+esc(t('noRecords'))+'</div>';
+     document.querySelectorAll('[data-record-print]').forEach(b=>b.onclick=()=>printWaybill(b.dataset.recordPrint));
+     document.querySelectorAll('[data-edit-shipment]').forEach(b=>b.onclick=()=>editShipment(b.dataset.editShipment,rows));
+     document.querySelectorAll('[data-dispatch]').forEach(b=>b.onclick=()=>dispatchShipment(b.dataset.dispatch,b));
+   };
+
    $('#recordSearch').oninput=draw;
    const refreshRecordsBtn=$('#refreshRecordsBtn');
    if(refreshRecordsBtn)refreshRecordsBtn.onclick=async()=>{await refresh();await recordsPanel()};
+
    const dispatchAllBtn=$('#dispatchAllBtn');
    if(dispatchAllBtn)dispatchAllBtn.onclick=async()=>{
      const today=todayKey();
-     const pending=rows.filter(s=>{
-       const dispatched=!!s.dispatched_at||String(s.status||'').includes('الترحيل')||String(s.status||'').toLowerCase().includes('dispatch');
-       return recordDateKey(s)===today&&!dispatched;
-     });
+     const pending=rows.filter(s=>recordDateKey(s)===today&&!isDispatchedStatus(s));
      if(!pending.length){toast(t('dispatchAllNone'));return}
      if(!confirm(t('dispatchAllConfirm')))return;
      dispatchAllBtn.disabled=true;dispatchAllBtn.textContent=t('dispatching');
@@ -309,8 +340,28 @@ async function recordsPanel(){
      await refresh();
      await recordsPanel();
    };
+
+   const syncLatest=async()=>{
+     if(posView!=='records'||document.hidden)return;
+     try{
+       const [latestRows,latestShipments]=await Promise.all([
+         api('/api/pos/records'),
+         api('/api/shipments')
+       ]);
+       rows=Array.isArray(latestRows)?latestRows:[];
+       shipments=Array.isArray(latestShipments)?latestShipments:[];
+       incoming=shipments.filter(s=>s&&s.can_receive_at_branch);
+       drawIncoming();
+       draw();
+     }catch(_){}
+     if(posView==='records'){
+       posRecordsSyncTimer=setTimeout(syncLatest,8000);
+     }
+   };
+
    drawIncoming();
    draw();
+   posRecordsSyncTimer=setTimeout(syncLatest,8000);
  }catch(err){panel.innerHTML='<div class="empty">'+esc(err.message)+'</div>'}
 }
 
