@@ -41,6 +41,20 @@ def keep_report_download(user_id, raw, mime, filename, scope_key=None):
 ROOT = Path(__file__).parent
 DB = Path(os.environ.get("GHAZALA_DB_PATH") or (ROOT / "work" / "ghazala.sqlite3")).expanduser().resolve()
 DB.parent.mkdir(parents=True, exist_ok=True)
+APP_ENV=(os.environ.get("APP_ENV") or "development").strip().lower()
+REQUIRE_PERSISTENT_DB=(os.environ.get("GHZ_REQUIRE_PERSISTENT_DB") or "").strip().lower() in ("1","true","yes","on")
+
+def validate_deployment_storage():
+    """Fail early only when the deployment explicitly requires persistent storage."""
+    configured=(os.environ.get("GHAZALA_DB_PATH") or "").strip()
+    if REQUIRE_PERSISTENT_DB and not configured:
+        raise RuntimeError("GHZ_REQUIRE_PERSISTENT_DB=1 requires GHAZALA_DB_PATH to point to a mounted persistent disk.")
+    if REQUIRE_PERSISTENT_DB and not DB.is_absolute():
+        raise RuntimeError("Persistent GHAZALA_DB_PATH must be an absolute path.")
+    if APP_ENV in ("production","prod","staging"):
+        mode="required" if REQUIRE_PERSISTENT_DB else "recommended"
+        print(f"[startup] environment={APP_ENV} database={DB} persistent_storage={mode}", flush=True)
+
 ROLES = {"admin", "manager", "employee"}
 DEMO_USERS = [
     ("admin@ghazala.sa", 'مدير النظام', "admin", "Admin123!"),
@@ -73,9 +87,17 @@ class OperationalConnection(sqlite3.Connection):
 
 
 def connect():
-    con = sqlite3.connect(DB, factory=OperationalConnection)
+    con = sqlite3.connect(DB, timeout=30, factory=OperationalConnection)
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA foreign_keys=ON")
+    con.execute("PRAGMA busy_timeout=30000")
+    # WAL gives cloud/POS/admin readers better concurrency while keeping SQLite simple.
+    try:
+        con.execute("PRAGMA journal_mode=WAL")
+        con.execute("PRAGMA synchronous=NORMAL")
+    except sqlite3.OperationalError:
+        # Read-only diagnostics or unusual filesystems can reject journal changes.
+        pass
     return con
 
 def password_hash(password, salt=None):
@@ -9207,7 +9229,8 @@ if __name__ == "__main__":
     default_port=int(render_port or 8000)
     parser.add_argument("--host",default=default_host,help="Use 0.0.0.0 for network/hosted access")
     parser.add_argument("--port",type=int,default=default_port)
-    args=parser.parse_args(); init_db()
+    args=parser.parse_args(); validate_deployment_storage()
+    init_db()
     threading.Thread(target=notification_worker,daemon=True,name="route-notification-worker").start()
     print(f"Ghazala Transport running on {args.host}:{args.port}")
     ThreadingHTTPServer((args.host,args.port),Handler).serve_forever()
