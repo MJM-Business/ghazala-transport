@@ -264,7 +264,7 @@ async function dashboardPanel(){
      $('#dateIncomeValue').textContent=money(total);
      $('#dashboardShipmentList').innerHTML=dayRows.length?dayRows.map(s=>
        '<article class="shipment dashboard-shipment">'+
-         '<div class="shipment-head"><div><div class="awb">'+esc(s.awb)+'</div><b>'+esc(s.recipient||'')+'</b></div><strong class="shipment-income">'+esc(money(s.total_fee))+'</strong></div>'+
+         '<div class="shipment-head"><div><div class="awb">'+esc(s.awb)+'</div><b>'+esc(s.sender_name||'—')+'</b></div><strong class="shipment-income">'+esc(money(s.total_fee))+'</strong></div>'+
          '<p>'+esc(localCity(s.origin||''))+' → '+esc(localCity(s.destination||''))+' · '+esc(s.phone||'')+'</p>'+
          '<div class="record-meta"><span>'+esc(s.pos_created_at||s.created_at||'')+'</span><span>'+esc(s.payment_status||'')+'</span></div>'+
        '</article>'
