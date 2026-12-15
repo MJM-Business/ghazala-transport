@@ -293,9 +293,18 @@ async function recordsPanel(){
      return !!(s&&s.dispatched_at)||value.includes('الترحيل')||value.includes('dispatch')||value.includes('in transit')||value.includes('قيد النقل')||value.includes('في الطريق')||isDeliveredStatus(value);
    };
 
+   const detailLabel=lang==='ar'?'تفاصيل الشحنة':'Shipment Details';
+   const expanded=new Set();
+   const details=s=>{
+     const key=String(s.awb||'');
+     const fields=[['senderName',s.sender_name],['senderMobile',s.sender_phone],['recipientName',s.recipient],['recipientMobile',s.phone],['pieces',s.pieces],['parcelDescription',s.package_description]];
+     return '<details data-shipment-details="'+esc(key)+'" '+(expanded.has(key)?'open':'')+' style="margin-top:10px"><summary class="btn light" style="cursor:pointer;list-style:none;width:100%;box-sizing:border-box;text-align:center">'+esc(detailLabel)+'</summary><div style="padding:10px 4px;display:grid;gap:8px;overflow-wrap:anywhere">'+fields.map(([label,value])=>'<div><small>'+esc(t(label))+'</small><br><b>'+esc(value==null||value===''?'—':value)+'</b></div>').join('')+'</div></details>';
+   };
+   const bindDetails=target=>target.querySelectorAll('[data-shipment-details]').forEach(el=>el.addEventListener('toggle',()=>{if(!el.isConnected)return;const key=el.dataset.shipmentDetails;if(el.open)expanded.add(key);else expanded.delete(key)}));
    const drawIncoming=()=>{
      const target=$('#incomingList');if(!target)return;
-     target.innerHTML=incoming.length?incoming.map(s=>'<article class="shipment"><div class="shipment-head"><div><div class="awb">'+esc(s.awb)+'</div><b>'+esc(s.sender_name||'—')+'</b></div><span class="badge">'+esc(s.status||'')+'</span></div><p>'+esc(localCity(s.origin||''))+' → '+esc(localCity(s.destination||''))+' · '+esc(s.phone||'')+'</p><div class="record-meta"><span>'+esc(s.payment_status||'')+'</span><span>'+esc(s.package_description||'')+'</span></div><div class="mini-actions"><button class="btn orange" data-receive-shipment="'+esc(s.awb)+'">'+esc(t('receive'))+'</button></div></article>').join(''):'<div class="empty">'+esc(t('noIncoming'))+'</div>';
+     target.innerHTML=incoming.length?incoming.map(s=>'<article class="shipment"><div class="shipment-head"><div><div class="awb">'+esc(s.awb)+'</div><b>'+esc(s.sender_name||'—')+'</b></div><span class="badge">'+esc(s.status||'')+'</span></div><p>'+esc(localCity(s.origin||''))+' → '+esc(localCity(s.destination||''))+' · '+esc(s.sender_phone||'—')+'</p><div class="record-meta"><span>'+esc(s.payment_status||'')+'</span><span>'+esc(s.package_description||'')+'</span></div><div class="mini-actions"><button class="btn orange" data-receive-shipment="'+esc(s.awb)+'">'+esc(t('receive'))+'</button></div>'+details(s)+'</article>').join(''):'<div class="empty">'+esc(t('noIncoming'))+'</div>';
+     bindDetails(target);
      document.querySelectorAll('[data-receive-shipment]').forEach(b=>b.onclick=()=>receiveShipment(b.dataset.receiveShipment,b));
    };
 
@@ -311,8 +320,9 @@ async function recordsPanel(){
          ?'<button class="btn delivered-btn" disabled>'+esc(t('delivered'))+'</button>'
          :(dispatched?'<button class="btn dispatched-btn" disabled>'+esc(t('dispatched'))+'</button>':'<button class="btn orange" data-dispatch="'+esc(s.awb)+'">'+esc(t('dispatch'))+'</button>');
        const editButton=delivered?'':'<button class="btn light" data-edit-shipment="'+esc(s.awb)+'">'+esc(t('editShipment'))+'</button>';
-       return '<article class="shipment"><div class="shipment-head"><div><div class="awb">'+esc(s.awb)+'</div><b>'+esc(s.sender_name||'—')+'</b></div><span class="badge '+(delivered?'delivered-badge':'')+'">'+esc(s.status||'')+'</span></div><p>'+esc(localCity(s.origin||''))+' → '+esc(localCity(s.destination||''))+' · '+esc(s.phone||'')+'</p><div class="record-meta"><span>'+esc(s.pos_created_at||s.created_at||'')+'</span><span>Prints: '+esc(s.print_count||0)+'</span><span>'+esc(s.payment_status||'')+'</span></div><div class="mini-actions"><button class="btn light" data-record-print="'+esc(s.awb)+'">'+esc(t('printAgain'))+'</button>'+editButton+stateButton+'</div></article>';
+       return '<article class="shipment"><div class="shipment-head"><div><div class="awb">'+esc(s.awb)+'</div><b>'+esc(s.sender_name||'—')+'</b></div><span class="badge '+(delivered?'delivered-badge':'')+'">'+esc(s.status||'')+'</span></div><p>'+esc(localCity(s.origin||''))+' → '+esc(localCity(s.destination||''))+' · '+esc(s.sender_phone||'—')+'</p><div class="record-meta"><span>'+esc(s.pos_created_at||s.created_at||'')+'</span><span>Prints: '+esc(s.print_count||0)+'</span><span>'+esc(s.payment_status||'')+'</span></div><div class="mini-actions"><button class="btn light" data-record-print="'+esc(s.awb)+'">'+esc(t('printAgain'))+'</button>'+editButton+stateButton+'</div>'+details(s)+'</article>';
      }).join(''):'<div class="empty">'+esc(t('noRecords'))+'</div>';
+     bindDetails(list);
      document.querySelectorAll('[data-record-print]').forEach(b=>b.onclick=()=>printWaybill(b.dataset.recordPrint));
      document.querySelectorAll('[data-edit-shipment]').forEach(b=>b.onclick=()=>editShipment(b.dataset.editShipment,rows));
      document.querySelectorAll('[data-dispatch]').forEach(b=>b.onclick=()=>dispatchShipment(b.dataset.dispatch,b));
