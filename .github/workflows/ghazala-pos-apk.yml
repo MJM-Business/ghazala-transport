@@ -1,0 +1,38 @@
+name: Build Ghazala POS APK
+on:
+  push:
+    branches: [staging-cloud]
+    paths:
+      - 'android-pos/**'
+      - '.github/workflows/ghazala-pos-apk.yml'
+      - 'assets/ghazala-logo-original.png'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.2.1'
+      - name: Build debug APK
+        working-directory: android-pos
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Prepare APK
+        run: |
+          mkdir -p output
+          cp android-pos/app/build/outputs/apk/debug/app-debug.apk output/ghazala-transport.apk
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose output/ghazala-transport.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ghazala-transport
+          path: output/ghazala-transport.apk
+          if-no-files-found: error
