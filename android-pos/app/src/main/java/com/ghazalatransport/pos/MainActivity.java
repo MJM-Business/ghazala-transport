@@ -41,6 +41,7 @@ import java.io.InputStream;
 public class MainActivity extends Activity {
     private static final String PREFS = "ghazala_pos_prefs";
     private static final String PREF_SERVER_URL = "server_url";
+    private static final String ONLINE_POS_URL = "https://ghazala-transport-staging.onrender.com/pos/";
     private WebView webView;
     private ProgressBar progress;
     private SharedPreferences prefs;
@@ -55,12 +56,8 @@ public class MainActivity extends Activity {
         buildUi();
         bindSunmiPrinter();
 
-        String serverUrl = normalizeUrl(prefs.getString(PREF_SERVER_URL, ""));
-        if (serverUrl.isEmpty()) {
-            showServerDialog(true);
-        } else {
-            loadServer(serverUrl);
-        }
+        prefs.edit().putString(PREF_SERVER_URL, ONLINE_POS_URL).apply();
+        loadServer(ONLINE_POS_URL);
     }
 
     private void buildUi() {
@@ -96,7 +93,7 @@ public class MainActivity extends Activity {
         webView.setInitialScale(0);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
-        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setUserAgentString(settings.getUserAgentString() + " GhazalaPOS/0.1");
 
         webView.addJavascriptInterface(new PosBridge(this), "GhazalaPOSPrinter");
@@ -109,6 +106,14 @@ public class MainActivity extends Activity {
         });
 
         webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                android.net.Uri uri = request.getUrl();
+                return !"https".equalsIgnoreCase(uri.getScheme())
+                        || !"ghazala-transport-staging.onrender.com".equalsIgnoreCase(uri.getHost())
+                        || (uri.getPort() != -1 && uri.getPort() != 443);
+            }
+
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 progress.setVisibility(View.VISIBLE);
@@ -129,11 +134,7 @@ public class MainActivity extends Activity {
             }
         });
 
-        webView.setOnLongClickListener(v -> {
-            showServerDialog(false);
-            return true;
-        });
-        webView.setLongClickable(true);
+        webView.setLongClickable(false);
         webView.setHapticFeedbackEnabled(false);
     }
 
