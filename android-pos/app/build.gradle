@@ -2,7 +2,10 @@ plugins {
     id 'com.android.application'
 }
 
+def localAcceptance = providers.gradleProperty('ghazalaLocalTest').orElse('false').get() == 'true'
+
 android {
+    buildFeatures { buildConfig true }
     namespace 'com.ghazalatransport.pos'
     compileSdk 34
 
@@ -12,11 +15,19 @@ android {
         targetSdk 34
         versionCode 30
         versionName '0.30.0-bold-title-arabic-names'
+        buildConfigField 'boolean', 'LOCAL_ACCEPTANCE', 'false'
+        manifestPlaceholders = [ghazalaAppLabel: 'Ghazala POS']
     }
 
     buildTypes {
         debug {
             debuggable true
+            if (localAcceptance) {
+                applicationIdSuffix '.localtest'
+                versionNameSuffix '-local-v1.0.0'
+                buildConfigField 'boolean', 'LOCAL_ACCEPTANCE', 'true'
+                manifestPlaceholders = [ghazalaAppLabel: 'Ghazala POS TEST']
+            }
         }
         release {
             minifyEnabled false

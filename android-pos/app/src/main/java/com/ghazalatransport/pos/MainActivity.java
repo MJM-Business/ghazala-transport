@@ -41,7 +41,9 @@ import java.io.InputStream;
 public class MainActivity extends Activity {
     private static final String PREFS = "ghazala_pos_prefs";
     private static final String PREF_SERVER_URL = "server_url";
-    private static final String ONLINE_POS_URL = "https://ghazala-transport-staging.onrender.com/pos/";
+    private static final String ONLINE_POS_URL = BuildConfig.LOCAL_ACCEPTANCE
+            ? "http://127.0.0.1:8005/pos/"
+            : "https://ghazala-transport-staging.onrender.com/pos/";
     private WebView webView;
     private ProgressBar progress;
     private SharedPreferences prefs;
@@ -109,9 +111,7 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 android.net.Uri uri = request.getUrl();
-                return !"https".equalsIgnoreCase(uri.getScheme())
-                        || !"ghazala-transport-staging.onrender.com".equalsIgnoreCase(uri.getHost())
-                        || (uri.getPort() != -1 && uri.getPort() != 443);
+                return !isAllowedServer(uri);
             }
 
             @Override
@@ -613,9 +613,24 @@ public class MainActivity extends Activity {
         return value;
     }
 
+    private boolean isAllowedServer(android.net.Uri uri) {
+        if (uri == null || uri.getUserInfo() != null) return false;
+        if (BuildConfig.LOCAL_ACCEPTANCE) {
+            return "http".equalsIgnoreCase(uri.getScheme())
+                    && "127.0.0.1".equals(uri.getHost()) && uri.getPort() == 8005;
+        }
+        return "https".equalsIgnoreCase(uri.getScheme())
+                && "ghazala-transport-staging.onrender.com".equalsIgnoreCase(uri.getHost())
+                && (uri.getPort() == -1 || uri.getPort() == 443);
+    }
+
     private void loadServer(String url) {
+        if (!isAllowedServer(android.net.Uri.parse(url))) {
+            Toast.makeText(this, "This build uses its configured test server only.", Toast.LENGTH_LONG).show();
+            return;
+        }
         try { webView.clearCache(true); } catch (Exception ignored) {}
-        if (!networkAvailable()) {
+        if (!BuildConfig.LOCAL_ACCEPTANCE && !networkAvailable()) {
             Toast.makeText(this, "Wi-Fi/network available nahi hai.", Toast.LENGTH_LONG).show();
         }
         webView.loadUrl(url);

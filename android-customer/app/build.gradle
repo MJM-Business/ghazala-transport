@@ -1,6 +1,9 @@
 plugins { id 'com.android.application' }
 
+def localAcceptance = providers.gradleProperty('ghazalaLocalTest').orElse('false').get() == 'true'
+
 android {
+    buildFeatures { buildConfig true }
     namespace 'com.ghazalatransport.customer'
     compileSdk 34
 
@@ -10,10 +13,20 @@ android {
         targetSdk 34
         versionCode 3
         versionName '1.0.2'
+        buildConfigField 'boolean', 'LOCAL_ACCEPTANCE', 'false'
+        manifestPlaceholders = [ghazalaAppLabel: 'Ghazala', ghazalaCleartext: 'false']
     }
 
     buildTypes {
-        debug { debuggable true }
+        debug {
+            debuggable true
+            if (localAcceptance) {
+                applicationIdSuffix '.localtest'
+                versionNameSuffix '-local-v1.0.0'
+                buildConfigField 'boolean', 'LOCAL_ACCEPTANCE', 'true'
+                manifestPlaceholders = [ghazalaAppLabel: 'Ghazala Customer TEST', ghazalaCleartext: 'true']
+            }
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')

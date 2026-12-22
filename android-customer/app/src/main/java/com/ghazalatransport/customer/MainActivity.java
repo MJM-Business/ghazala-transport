@@ -14,8 +14,9 @@ import android.widget.ProgressBar;
 import android.widget.Toast;
 
 public class MainActivity extends Activity {
-    private static final String APP_URL =
-        "https://ghazala-transport-staging.onrender.com/customer-app/?source=android-v3&screen=login";
+    private static final String APP_URL = BuildConfig.LOCAL_ACCEPTANCE
+        ? "http://127.0.0.1:8005/customer-app/?source=android-v3&screen=login"
+        : "https://ghazala-transport-staging.onrender.com/customer-app/?source=android-v3&screen=login";
     private WebView webView;
     private ProgressBar progress;
 
@@ -57,6 +58,15 @@ public class MainActivity extends Activity {
         });
 
         webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                if (!BuildConfig.LOCAL_ACCEPTANCE) return false;
+                android.net.Uri uri = request.getUrl();
+                return !"http".equalsIgnoreCase(uri.getScheme())
+                    || !"127.0.0.1".equals(uri.getHost())
+                    || uri.getPort() != 8005 || uri.getUserInfo() != null;
+            }
+
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 progress.setVisibility(View.VISIBLE);

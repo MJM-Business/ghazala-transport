@@ -1,0 +1,52 @@
+name: Ghazala local acceptance APKs
+on:
+  push:
+    branches: [local-release-v1.0.0]
+    paths:
+      - 'android-pos/**'
+      - 'android-customer/**'
+      - '.github/workflows/local-acceptance-apks.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-test-apks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android SDK
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(command -v sdkmanager)"; fi
+          "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.2.1'
+      - name: Build isolated debug APKs
+        run: |
+          gradle -p android-pos --no-daemon -PghazalaLocalTest=true :app:assembleDebug
+          gradle -p android-customer --no-daemon -PghazalaLocalTest=true :app:assembleDebug
+      - name: Verify test package identities and signatures
+        run: |
+          set -eu
+          mkdir -p output
+          cp android-pos/app/build/outputs/apk/debug/app-debug.apk output/ghazala-pos-v1.0.0-test.apk
+          cp android-customer/app/build/outputs/apk/debug/app-debug.apk output/ghazala-customer-v1.0.0-test.apk
+          BT="$ANDROID_HOME/build-tools/34.0.0"
+          for role in pos customer; do
+            apk="output/ghazala-$role-v1.0.0-test.apk"
+            "$BT/apksigner" verify --verbose "$apk"
+            "$BT/aapt" dump badging "$apk" | grep -F "package: name='com.ghazalatransport.$role.localtest'"
+          done
+          cd output
+          sha256sum *.apk > SHA256SUMS.txt
+          git rev-parse HEAD > SOURCE-COMMIT.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ghazala-v1.0.0-local-test-apks
+          path: output/
+          if-no-files-found: error
