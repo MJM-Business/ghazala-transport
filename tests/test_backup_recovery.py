@@ -1,6 +1,7 @@
 import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 from scripts import backup_db as b
 
@@ -12,7 +13,7 @@ class BackupRecoveryTests(unittest.TestCase):
         self.db=self.root/"live.sqlite3"
         self.key=self.root/"secret.key"
         self.backups=self.root/"backups"
-        with sqlite3.connect(self.db) as c:
+        with closing(sqlite3.connect(self.db)) as c, c:
             c.executescript("CREATE TABLE users(id INTEGER PRIMARY KEY,is_active INTEGER);"
                             "INSERT INTO users VALUES(1,1);"
                             "CREATE TABLE branches(id INTEGER PRIMARY KEY);"
@@ -23,7 +24,7 @@ class BackupRecoveryTests(unittest.TestCase):
         b.make_key(self.key)
 
     def test_encrypted_wal_roundtrip_and_tamper(self):
-        with sqlite3.connect(self.db) as c:
+        with closing(sqlite3.connect(self.db)) as c, c:
             c.execute("PRAGMA journal_mode=WAL")
             c.execute("INSERT INTO shipments VALUES(1,1)")
             c.commit()
@@ -65,7 +66,7 @@ class BackupRecoveryTests(unittest.TestCase):
         with self.assertRaises(FileExistsError): b.make_key(key)
 
     def test_invalid_database_is_not_published(self):
-        with sqlite3.connect(self.db) as c:
+        with closing(sqlite3.connect(self.db)) as c, c:
             c.execute("INSERT INTO shipments VALUES(1,999)")
         with self.assertRaises(ValueError): b.backup(self.db,self.backups,self.key)
         self.assertEqual(list(self.backups.iterdir()),[])
