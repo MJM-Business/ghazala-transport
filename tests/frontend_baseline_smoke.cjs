@@ -40,7 +40,7 @@ async function podTests(){
   let photoHandler=async()=>'',gpsCallback;
   const context={shipments,hasPermission:()=>true,requirePermission:()=>true,window:{devicePixelRatio:1},Image:class{set src(value){this.value=value;images.push(this)}},
     $:(selector,scope)=>scope.querySelector(selector),$$:(selector,scope)=>[...scope.querySelectorAll(selector)],
-    tr:value=>value,safe:value=>String(value||'').replace(/</g,'&lt;'),fmt:value=>String(value),localizeNow(){},
+    opsTr:value=>value,tr:value=>value,safe:value=>String(value||'').replace(/</g,'&lt;'),fmt:value=>String(value),localizeNow(){},
     gps:callback=>{gpsCallback=callback},toast:message=>messages.push(message),load:async()=>{},
     compressPhoto:file=>photoHandler(file),
     api:async(url,opts)=>{requests.push({url,opts});return apiHandler(url,opts)}};
@@ -128,44 +128,28 @@ async function podTests(){
   return {requests:requests.length,podWrites:writes.length};
 }
 async function pdfTests(){
-  const saves=[],slices=[],messages=[];
-  const sheet={dataset:{documentKind:'manifest',documentId:'TRK-TEST'},getBoundingClientRect:()=>({height:1750,top:10}),
-    querySelectorAll:selector=>selector==='img'?[{complete:true}]:Array.from({length:22},(_,index)=>({getBoundingClientRect:()=>({top:10+index*75})}))};
-  const frame={dataset:{},isConnected:true,contentDocument:{fonts:{ready:Promise.resolve()},querySelector:()=>sheet}};
-  const button=field();
-  const context={document:{querySelector:()=>frame,createElement:()=>{const canvas={width:0,height:0,getContext:()=>({drawImage:(source,sx,sy,sw,sh)=>slices.push({sy,sh})}),toDataURL:()=> 'data:image/jpeg;base64,fixture'};return canvas}},
-    requirePermission:()=>true,window:{html2canvas:async()=>({width:800,height:3500}),jsPDF:class{
-      constructor(){this.pages=1;this.images=[]}
-      addPage(){this.pages++}
-      addImage(...args){this.images.push(args)}
-      save(name){saves.push({name,pages:this.pages,images:this.images})}
-    }},$:()=>button,tr:value=>value,toast:message=>messages.push(message),console:{warn(){}}};
+  const saves=[],requests=[],messages=[];
+  let mode='valid';
+  const headers={get:name=>name==='Content-Type'?(mode==='html'?'text/html':'application/pdf'):'attachment; filename="WB-GHZ-A.pdf"'};
+  const context={
+    fetch:async(url,opts)=>{requests.push({url,opts});return {ok:mode!=='error',headers,blob:async()=>new Blob([mode==='valid'?'%PDF-1.7':'<html>error</html>']),json:async()=>({error:'File unavailable'})}},
+    Blob,document:{body:{appendChild(){}},createElement:()=>({click(){saves.push(this.download)},remove(){}})},
+    URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},setTimeout(){},
+    dt:value=>value,opsTr:value=>value,toast:message=>messages.push(message),console:{warn(){}}
+  };
   vm.createContext(context);
-  vm.runInContext(section(ops,'  async function triggerWaybillPdfDownload(','  function triggerWaybillParentPrint('),context);
-  await context.triggerWaybillPdfDownload('TRK-TEST');
-  assert.equal(saves[0].name,'Manifest-TRK-TEST.pdf');assert.ok(saves[0].pages>1);
-  assert.equal(slices.reduce((total,slice)=>total+slice.sh,0),3500,'All source pixels are retained');
-  assert.equal(slices[0].sy,0);
-  slices.slice(1).forEach((slice,index)=>assert.equal(slice.sy,slices[index].sy+slices[index].sh));
-  saves[0].images.forEach(args=>assert.ok(args[5]<=281,'Each page fits its printable area'));
-  assert.equal(button.disabled,false);
-  context.window.html2canvas=null;
-  await context.triggerWaybillPdfDownload('TRK-TEST');
-  assert.equal(saves.length,1,'Failure does not download HTML disguised as PDF');
-  assert.match(messages.at(-1),/PDF/);
-  const preview={},route={id:1,code:'TRK-REAL',origin:'جدة',destination:'جازان',driver_name:'Driver',vehicle_plate:'PLATE',shipments:[{awb:'GHZ-A',recipient:'A',weight:1}]};
-  context.state={routes:[route]};context.safe=value=>String(value||'');context.fmt=String;
-  context.tr=value=>value;context.document.documentElement={lang:'en',dir:'ltr'};
-  context.location={origin:'http://localhost'};
-  context.documentPreview=(title,record)=>{assert.equal(record.code,'TRK-REAL');return preview};
-  context.fetchCodeSvg=async()=>'data:image/svg+xml,barcode';
-  context.previewDocument=(target,html)=>{target.html=html};
-  context.documentError=()=>assert.fail('Manifest fixture generation failed');
-  vm.runInContext(section(ops,'  async function printManifest(','  function bindPodForm('),context);
-  await context.printManifest(1);
-  assert.match(preview.html,/class="sheet" data-document-kind="manifest" data-document-id="TRK-REAL"/);
-  assert.match(preview.html,/GHZ-A/);
-  return {pages:saves[0].pages,sourceHeight:3500};
+  vm.runInContext(section(ops,'  function documentFilename(','  async function openServerPdf('),context);
+  vm.runInContext(section(ops,'  async function triggerWaybillPdfDownload(','  async function triggerWaybillParentPrint('),context);
+  await context.triggerWaybillPdfDownload('GHZ-A');
+  assert.equal(requests[0].url,'/api/shipments/GHZ-A/waybill/pdf');
+  assert.equal(requests[0].opts.credentials,'same-origin');
+  assert.equal(saves[0],'WB-GHZ-A.pdf');
+  for(const invalid of ['html','bad-pdf','error']){
+    mode=invalid;await context.triggerWaybillPdfDownload('GHZ-A');
+    assert.equal(saves.length,1,'Invalid response cannot be downloaded as a PDF');
+  }
+  assert.match(messages.at(-1),/File unavailable/);
+  return {serverPdf:true,invalidResponsesRejected:3};
 }
 async function statusTests(){
   const fields={'#modalRoot':field(),'#newStatus':field('تم الاستلام'),'#saveStatus':field()};

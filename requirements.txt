@@ -4,3 +4,5 @@ arabic-reshaper>=3,<4
 python-bidi>=0.6,<1
 uharfbuzz>=0.50,<1
 Pillow>=10,<13
+
+cryptography>=46,<51

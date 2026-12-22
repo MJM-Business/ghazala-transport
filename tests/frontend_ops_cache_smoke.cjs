@@ -20,13 +20,13 @@ function section(start, end) {
 
 const cacheFunctions = section('  function opsOwnerKey(', '  function baseFeeQuote(');
 const renderWrapper = section('  window.render=function()', "  window.addEventListener('hashchange'");
-assert.match(renderWrapper, /^\s*window\.render=function\(\)\{\s*syncOpsOwner\(\);/,
+assert.match(renderWrapper, /^\s*window\.render=function\(\)\{\s*(?:state\.auditOpen=false;\s*)?syncOpsOwner\(\);/,
   'The real render wrapper synchronizes ownership before rendering');
 assert.ok(renderWrapper.indexOf('syncOpsOwner()') < renderWrapper.indexOf('baseRender()'));
 
 const arrayKeys = ['routes', 'branches', 'branchDirectory', 'vehicles', 'clients', 'campaigns', 'users', 'notifications'];
-const commonPaths = ['/api/routes', '/api/branches', '/api/vehicles', '/api/pricing', '/api/notifications'];
-const adminPaths = [...commonPaths, '/api/clients', '/api/campaigns', '/api/users', '/api/branch-directory'];
+const commonPaths = ['/api/routes', '/api/branches', '/api/vehicles', '/api/fleet/summary', '/api/pricing', '/api/notifications'];
+const adminPaths = [...commonPaths, '/api/clients', '/api/campaigns', '/api/users', '/api/branch-directory', '/api/courier/tasks?include_completed=1'];
 
 function deferred() {
   let resolve, reject;
@@ -56,6 +56,8 @@ function fixture(initialUser = { id: 1, role: 'admin' }) {
     location: { pathname: '/', search: '' }, history: { replaceState() {} },
     baseRender() { renders++; renderObserver(); },
     bindOps() { binds++; },
+    installSearchAuditUI() {},
+    updateNoticeBadge() {},
     api(url) {
       const pending = deferred();
       calls.push({ url, ...pending });
@@ -156,7 +158,7 @@ async function ownerSwitchDiscardsSuccess(nextUser) {
   const current = f.start();
   assert.equal(f.cache.state.ownerKey, `${nextUser.id}:${nextUser.role}`);
   assert.equal(f.cache.state.ownerRevision, oldRevision + 1);
-  assert.equal(current.requests.length, nextUser.role === 'admin' ? 9 : 5,
+  assert.equal(current.requests.length, nextUser.role === 'admin' ? 11 : 7,
     'The new owner starts a request without waiting for the old owner');
   assert.notEqual(current.pending, old.pending);
   assertEmpty(f.cache.state, 'Switch before results', false);
@@ -233,7 +235,7 @@ async function roleChangeForSameIdResetsCache() {
   const employee = f.start();
   assert.equal(f.cache.opsOwnerKey(), '1:employee');
   assert.equal(f.cache.state.ownerRevision, revision + 1);
-  assert.deepEqual(employee.requests.map(item => item.url), commonPaths,
+  assert.deepEqual(employee.requests.map(item => item.url), [...commonPaths, '/api/courier/tasks?include_completed=1'],
     'Fresh role bypasses the previous role cache and requests only authorized resources');
   assertEmpty(f.cache.state, 'Role change clears previous owner state', false);
   assert.equal(f.modal.innerHTML, '');
@@ -244,7 +246,7 @@ async function roleChangeForSameIdResetsCache() {
 async function sameOwnerCacheAndDedup() {
   const f = fixture(), first = f.start(), revision = f.cache.state.ownerRevision;
   const duplicate = f.start(), forcedDuplicate = f.start(true);
-  assert.equal(f.calls.length, 9, 'Repeated refreshes deduplicate an in-flight request');
+  assert.equal(f.calls.length, 11, 'Repeated refreshes deduplicate an in-flight request');
   assert.equal(duplicate.pending, first.pending);
   assert.equal(forcedDuplicate.pending, first.pending, 'Forced refresh also deduplicates while busy');
   f.cache.syncOpsOwner();
@@ -257,14 +259,14 @@ async function sameOwnerCacheAndDedup() {
   const cachedAt = f.now;
   f.setUser({ id: 1, role: 'admin', name: 'Updated display name' });
   f.setTime(cachedAt + 14999); await f.cache.refreshOps();
-  assert.equal(f.calls.length, 9, 'Same owner retains cache for 15 seconds');
+  assert.equal(f.calls.length, 11, 'Same owner retains cache for 15 seconds');
   assert.equal(f.cache.state.ownerRevision, revision);
   f.setTime(cachedAt + 15000);
   const expired = f.start();
-  assert.equal(expired.requests.length, 9, 'Cache expires at 15 seconds');
+  assert.equal(expired.requests.length, 11, 'Cache expires at 15 seconds');
   settle(expired.requests, 'expired-refresh'); await expired.promise;
   const forced = f.start(true);
-  assert.equal(forced.requests.length, 9, 'Forced refresh bypasses a completed fresh cache');
+  assert.equal(forced.requests.length, 11, 'Forced refresh bypasses a completed fresh cache');
   settle(forced.requests, 'forced-refresh'); await forced.promise;
   assertOwned(f.cache.state, 'forced-refresh', 'admin');
   assert.equal(f.cache.state.ownerRevision, revision);
@@ -280,7 +282,7 @@ async function permissionAndBranchChangesResetCache() {
   ];
   for(const next of changes){
     const f=fixture(initial),old=f.start(),revision=f.cache.state.ownerRevision,oldKey=f.cache.state.ownerKey;
-    assert.deepEqual(old.requests.map(request=>request.url),['/api/branches','/api/pricing','/api/branch-directory'],'Request only permitted resources');
+    assert.deepEqual(old.requests.map(request=>request.url),['/api/branches','/api/pricing','/api/notifications','/api/branch-directory','/api/courier/tasks?include_completed=1'],'Request only permitted resources');
     f.setUser({...initial,permissions:[...initial.permissions].reverse(),branches:[...initial.branches].reverse()});
     assert.equal(f.cache.opsOwnerKey(),oldKey,'Order changes preserve the same access scope');
     f.setUser(next);const current=f.start();

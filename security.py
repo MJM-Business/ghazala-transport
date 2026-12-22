@@ -39,8 +39,14 @@ def same_origin(headers):
     if headers.get('Sec-Fetch-Site','').lower()=='cross-site': return False
     origin=headers.get('Origin')
     if origin is None: return True  # CLI/local API clients do not use ambient browser cookies.
-    parsed=urlparse(origin)
-    return parsed.scheme in ('http','https') and parsed.netloc.casefold()==headers.get('Host','').casefold() and parsed.path in ('','/') and not parsed.username and not parsed.password
+    try:
+        parsed=urlparse(origin)
+        return (parsed.scheme in ('http','https') and bool(parsed.hostname)
+                and parsed.netloc.casefold()==headers.get('Host','').casefold()
+                and parsed.path in ('','/') and not parsed.username and not parsed.password
+                and not parsed.query and not parsed.fragment)
+    except ValueError:
+        return False
 
 def session_cookie(token, secure=False):
     return f'ghz_session={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=1209600'+('; Secure' if secure else '')

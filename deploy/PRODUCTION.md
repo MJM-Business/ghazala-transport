@@ -77,7 +77,7 @@ By default it creates timestamped backups beside the database under:
 /data/backups
 ```
 
-and keeps the newest 14 backups.
+and preserves all copies by default. Use encrypted off-server copies and test recovery; see [LOCAL-RELEASE.md](LOCAL-RELEASE.md).
 
 Example:
 
@@ -85,7 +85,7 @@ Example:
 python scripts/backup_db.py --output-dir /data/backups --keep 30
 ```
 
-Schedule this outside the web process (provider cron/scheduled job or VPS cron).
+Schedule this outside the web process (provider cron/scheduled job or VPS cron). Before public exposure, run the read-only production preflight described in LOCAL-RELEASE.md.
 
 ## 7. Deployment verification
 

@@ -49,7 +49,7 @@ def validate_deployment_storage():
     configured=(os.environ.get("GHAZALA_DB_PATH") or "").strip()
     if REQUIRE_PERSISTENT_DB and not configured:
         raise RuntimeError("GHZ_REQUIRE_PERSISTENT_DB=1 requires GHAZALA_DB_PATH to point to a mounted persistent disk.")
-    if REQUIRE_PERSISTENT_DB and not DB.is_absolute():
+    if REQUIRE_PERSISTENT_DB and not Path(configured).expanduser().is_absolute():
         raise RuntimeError("Persistent GHAZALA_DB_PATH must be an absolute path.")
     if APP_ENV in ("production","prod","staging"):
         mode="required" if REQUIRE_PERSISTENT_DB else "recommended"
@@ -475,6 +475,9 @@ def validate_shipment_transition(con, shipment, next_status, source="status"):
         changed=transitions.check_transition(con,shipment,next_status,source=source)
     except ValueError as exc: raise DeliveryPolicyError(str(exc)) from None
     if not changed: return False
+    if next_status == 'تم الاستلام' and source == 'transfer':
+        if shipment['payment_method'] in ('cod','sender') and shipment['payment_status'] not in ('مدفوع','تم التحصيل عند التسليم'):
+            raise DeliveryPolicyError("Record the shipment payment before confirming branch receipt.")
     if next_status == 'تم الاستلام' and source != 'transfer':
         require_delivery_eligible(shipment)
         proof = con.execute("SELECT recipient_name,signature_data FROM pod_records WHERE shipment_id=?",(shipment["id"],)).fetchone()
@@ -5564,6 +5567,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_DELETE(self): return self.handle_api(self._delete,True)
 
     def request_is_https(self):
+        # Production is HTTPS-only behind the configured reverse proxy.
+        if APP_ENV in ("production","prod"):
+            return True
         forwarded_proto=str(self.headers.get("X-Forwarded-Proto","")).split(",",1)[0].strip().lower()
         if forwarded_proto=="https":
             return True
@@ -6547,7 +6553,7 @@ class Handler(BaseHTTPRequestHandler):
                 if token: c.execute('DELETE FROM sessions WHERE token_hash=?',(hashlib.sha256(token.encode()).hexdigest(),))
                 if user: write_audit(c,auth.context(c,user),'logout','authentication',user['id'],request=self)
                 c.commit()
-            return self.send_json({'ok':True},cookie='ghz_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0')
+            return self.send_json({'ok':True},cookie='ghz_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0'+('; Secure' if self.request_is_https() else ''))
         with connect() as c:
             c.execute("BEGIN IMMEDIATE")
             user=self.current_user(c)
@@ -6573,8 +6579,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not display_name:
                     return self.send_json({"error":"Name is required."},400)
                 before={"display_name":user.get("display_name","")}
-                c.execute("UPDATE users SET display_name=? WHERE id=?",(display_name,user["id"]))
                 password_changed=False
+                token=None
                 if new_password:
                     if not current_password or not verify_password(current_password,user.get("password_hash")):
                         return self.send_json({"error":"Current password is incorrect."},403)
@@ -6584,16 +6590,17 @@ class Handler(BaseHTTPRequestHandler):
                         return self.send_json({"error":str(exc)},400)
                     c.execute("UPDATE users SET password_hash=? WHERE id=?",(password_hash(new_password),user["id"]))
                     password_changed=True
-                    c.execute("DELETE FROM sessions WHERE user_id=? AND token_hash<>?",(
-                        user["id"],
-                        hashlib.sha256(next((p.strip().split("=",1)[1] for p in self.headers.get("Cookie","").split(";") if p.strip().startswith("ghz_session=")),"").encode()).hexdigest()
-                    ))
+                    c.execute("DELETE FROM sessions WHERE user_id=?",(user["id"],))
+                    token=secrets.token_urlsafe(32)
+                    c.execute("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)",
+                              (hashlib.sha256(token.encode()).hexdigest(),user["id"],int(time.time())+60*60*24*14))
+                c.execute("UPDATE users SET display_name=? WHERE id=?",(display_name,user["id"]))
                 updated=c.execute("SELECT * FROM users WHERE id=?",(user["id"],)).fetchone()
                 write_audit(c,auth.context(c,user),"pos.profile.updated","user",user["id"],
                             before=before,after={"display_name":display_name},
                             metadata={"password_changed":password_changed},request=self)
                 c.commit()
-                return self.send_json({"ok":True,"user":safe_user(updated,c)})
+                return self.send_json({"ok":True,"user":safe_user(updated,c)},cookie=session_cookie(token,secure=self.request_is_https()) if token else None)
 
             if len(parts)==5 and parts[:3]==['api','pos','records'] and parts[4]=='edit':
                 if not str(user.get("username") or "").strip().lower().startswith("pos."):
@@ -8221,7 +8228,7 @@ class Handler(BaseHTTPRequestHandler):
                 c.execute('INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)',(hashlib.sha256(token.encode()).hexdigest(),user['id'],int(time.time())+60*60*24*14))
                 write_audit(c,self.auth_ctx,'password.changed','user',user['id'],request=self)
                 write_audit(c,self.auth_ctx,'user.sessions_revoked','user',user['id'],metadata={'count':revoked},request=self)
-                c.commit(); return self.send_json({'ok':True},cookie=session_cookie(token))
+                c.commit(); return self.send_json({'ok':True},cookie=session_cookie(token,secure=self.request_is_https()))
             if len(parts)==4 and parts[:2]==["api","shipments"] and parts[3]=="otp":
                 awb=parts[2].upper(); shipment=c.execute("SELECT * FROM shipments WHERE awb=?",(awb,)).fetchone()
                 if not shipment: return self.send_json({"error":"Shipment not found"},404)
@@ -8674,14 +8681,19 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(row,201)
             if path=="/api/admin/reset-demo":
                 c.execute("INSERT INTO app_settings(key,value) VALUES('demo_data_disabled','1') ON CONFLICT(key) DO UPDATE SET value='1',updated_at=CURRENT_TIMESTAMP")
-                shipments=c.execute("DELETE FROM shipments WHERE is_demo=1").rowcount
+                # Do not remove customer-linked or routed records: the demo flag alone
+                # is insufficient authority to destroy operational/account history.
+                shipments=c.execute("""DELETE FROM shipments WHERE is_demo=1
+                  AND NOT EXISTS(SELECT 1 FROM customer_shipments cs WHERE cs.shipment_id=shipments.id)
+                  AND NOT EXISTS(SELECT 1 FROM route_shipments rs WHERE rs.shipment_id=shipments.id)""").rowcount
+                preserved=c.execute("SELECT COUNT(*) FROM shipments WHERE is_demo=1").fetchone()[0]
                 drivers=c.execute("""DELETE FROM drivers WHERE is_demo=1 AND user_id IS NULL
                   AND NOT EXISTS(SELECT 1 FROM shipments s WHERE s.driver_id=drivers.id)
                   AND NOT EXISTS(SELECT 1 FROM route_runs r WHERE r.driver_id=drivers.id)
                   AND NOT EXISTS(SELECT 1 FROM users u WHERE u.driver_id=drivers.id)""").rowcount
                 clients=c.execute("DELETE FROM clients WHERE is_demo=1").rowcount
                 campaigns=c.execute("DELETE FROM campaigns WHERE is_demo=1").rowcount
-                return self.send_json({"ok":True,"shipments_removed":shipments,"drivers_removed":drivers,"clients_removed":clients,"campaigns_removed":campaigns})
+                return self.send_json({"ok":True,"shipments_removed":shipments,"demo_shipments_preserved":preserved,"drivers_removed":drivers,"clients_removed":clients,"campaigns_removed":campaigns})
         return self.send_json({"error":"Not found"},404)
 
     def _patch(self):

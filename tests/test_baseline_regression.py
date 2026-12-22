@@ -264,6 +264,7 @@ class BaselineRegression(unittest.TestCase):
         record, _ = self.require("admin", "POST", "/api/vehicles", {
             "plate": "TEST-" + self.suffix(), "vehicle_type": "شاحنة نقل",
             "capacity_kg": capacity, "status": "متاح",
+            "branch_ids": [row["id"] for row in self.query("SELECT id FROM branches WHERE is_active=1")],
         }, status=201)
         return record
 
@@ -358,6 +359,24 @@ class BaselineRegression(unittest.TestCase):
             "otp": table_snapshot(self.db, "delivery_otps", where="WHERE shipment_id=?", params=(sid,)),
         }
 
+    def test_pos_profile_password_atomic_and_sessions_rotated(self):
+        username, password = "pos.jeddah", "POSJeddah2026!"
+        first, second = APIClient(self.port), APIClient(self.port)
+        for client in (first,second):
+            status, result, _ = client.request("POST","/api/login",{"username":username,"password":password})
+            self.assertEqual(status,200,result)
+        original=self.query("SELECT display_name FROM users WHERE username=?",(username,))[0]["display_name"]
+        status, _, _=first.request("POST","/api/pos/profile",{"display_name":"Wrong name","current_password":"wrong","new_password":"NewPassword123!"})
+        self.assertEqual(status,403)
+        self.assertEqual(self.query("SELECT display_name FROM users WHERE username=?",(username,))[0]["display_name"],original)
+        previous=first.cookie
+        status, result, headers=first.request("POST","/api/pos/profile",{"display_name":"Test POS","current_password":password,"new_password":"NewPassword123!"})
+        self.assertEqual(status,200,result)
+        self.assertNotEqual(first.cookie,previous)
+        self.assertIn("HttpOnly",headers["set-cookie"])
+        self.assertEqual(second.request("GET","/api/pos/records")[0],401)
+        self.assertEqual(first.request("GET","/api/pos/records")[0],200)
+
     def test_existing_role_logins_and_logout(self):
         for role in CREDENTIALS:
             with self.subTest(role=role):
@@ -394,7 +413,7 @@ class BaselineRegression(unittest.TestCase):
             ledger = table_snapshot(fresh, "schema_migrations")
             settings = table_snapshot(fresh, "app_settings")
             self.assertEqual(self.query("SELECT count(*) n FROM shipments")[0]["n"], len(SERVER.SEED_SHIPMENTS))
-            self.assertEqual(self.query("SELECT count(*) n FROM users")[0]["n"], len(SERVER.DEMO_USERS))
+            self.assertEqual(self.query("SELECT count(*) n FROM users")[0]["n"], len(SERVER.DEMO_USERS)+3)
             SERVER.init_db()
             SERVER.init_db()
             self.assertEqual(business_snapshot(fresh, reference=first), first)
@@ -497,10 +516,13 @@ class BaselineRegression(unittest.TestCase):
         for changes in (
             {"destination": "الرياض"}, {"origin": "جازان", "destination": "جازان"},
             {"cod": "invalid"}, {"cod": "NaN"}, {"length_cm": "invalid"},
-            {"weight": "invalid"}, {"pieces": "invalid"}, {"recipient_address": ""},
+            {"weight": "invalid"}, {"pieces": "invalid"},
         ):
             with self.subTest(changes=changes):
                 self.require("admin", "POST", "/api/shipments", self.shipment_payload(**changes), status=400)
+
+        optional = self.new_shipment(recipient_address="")
+        self.assertEqual(optional["recipient_address"], "")
 
     def test_route_creation_batch_scan_start_and_arrival(self):
         driver, vehicle = self.new_driver(), self.new_vehicle()
@@ -520,8 +542,10 @@ class BaselineRegression(unittest.TestCase):
         self.require("manager", "POST", f'/api/routes/{route["id"]}', {"status": "وصلت"})
         for shipment in (first, second):
             self.assertEqual(self.query("SELECT status FROM shipments WHERE id=?", (shipment["id"],))[0]["status"], "قيد النقل")
+            self.require("admin", "POST", f'/api/routes/{route["id"]}/receive', {"awb": shipment["awb"]}, status=409)
+            self.require("admin", "PATCH", f'/api/shipments/{shipment["awb"]}', {"payment_status":"تم التحصيل عند التسليم"})
             self.require("admin", "POST", f'/api/routes/{route["id"]}/receive', {"awb": shipment["awb"]})
-            self.assertEqual(self.query("SELECT status FROM shipments WHERE id=?", (shipment["id"],))[0]["status"], "جاهز للتسليم")
+            self.assertEqual(self.query("SELECT status FROM shipments WHERE id=?", (shipment["id"],))[0]["status"], DELIVERED)
         arrived_driver = self.query("SELECT branch,status FROM drivers WHERE id=?", (driver["id"],))[0]
         self.assertEqual(arrived_driver, {"branch": "جازان", "status": "متاح"})
         self.assertEqual(self.query("SELECT status FROM vehicles WHERE id=?", (vehicle["id"],))[0]["status"], "متاح")
@@ -638,7 +662,7 @@ class BaselineRegression(unittest.TestCase):
         })
         self.assertEqual(location["latitude"], 16.8894)
         detail, _ = self.require("admin", "GET", f'/api/shipments/{shipment["awb"]}')
-        self.assertEqual(detail["driver_location"], location["location_text"])
+        self.assertIsNone(detail["driver_location"])  # GPS is deliberately hidden from shipment views.
         other = self.new_driver()
         self.require("employee", "PATCH", f'/api/drivers/{other["id"]}/location', {"location_text": "Forbidden fixture"}, status=403)
 

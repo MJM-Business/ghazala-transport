@@ -3268,7 +3268,10 @@
       try{message=(await response.json()).error||message}catch(_){}
       throw new Error(message);
     }
-    return {blob:await response.blob(),filename:documentFilename(response)};
+    const mime=(response.headers.get('Content-Type')||'').split(';')[0].trim().toLowerCase();
+    const blob=await response.blob();
+    if(mime!=='application/pdf'||await blob.slice(0,5).text()!=='%PDF-')throw new Error('Invalid PDF response.');
+    return {blob,filename:documentFilename(response)};
   }
   async function downloadServerPdf(url,fallback){
     const {blob,filename}=await fetchDocumentBlob(url);
