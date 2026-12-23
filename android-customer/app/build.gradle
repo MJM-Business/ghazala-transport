@@ -1,6 +1,8 @@
 plugins { id 'com.android.application' }
 
 def localAcceptance = providers.gradleProperty('ghazalaLocalTest').orElse('false').get() == 'true'
+def wirelessAcceptance = providers.gradleProperty('ghazalaWirelessTest').orElse('false').get() == 'true'
+if (wirelessAcceptance && !localAcceptance) throw new GradleException('Wireless test requires ghazalaLocalTest=true')
 
 android {
     buildFeatures { buildConfig true }
@@ -14,6 +16,7 @@ android {
         versionCode 3
         versionName '1.0.2'
         buildConfigField 'boolean', 'LOCAL_ACCEPTANCE', 'false'
+        buildConfigField 'String', 'LOCAL_TEST_HOST', '"127.0.0.1"'
         manifestPlaceholders = [ghazalaAppLabel: 'Ghazala', ghazalaCleartext: 'false']
     }
 
@@ -21,10 +24,11 @@ android {
         debug {
             debuggable true
             if (localAcceptance) {
-                applicationIdSuffix '.localtest'
-                versionNameSuffix '-local-v1.0.0'
+                applicationIdSuffix (wirelessAcceptance ? '.wirelesstest' : '.localtest')
+                versionNameSuffix (wirelessAcceptance ? '-wireless-v1.0.0' : '-local-v1.0.0')
                 buildConfigField 'boolean', 'LOCAL_ACCEPTANCE', 'true'
-                manifestPlaceholders = [ghazalaAppLabel: 'Ghazala Customer TEST', ghazalaCleartext: 'true']
+                buildConfigField 'String', 'LOCAL_TEST_HOST', (wirelessAcceptance ? '"192.168.3.31"' : '"127.0.0.1"')
+                manifestPlaceholders = [ghazalaAppLabel: (wirelessAcceptance ? 'Ghazala Customer WiFi TEST' : 'Ghazala Customer TEST'), ghazalaCleartext: 'true']
             }
         }
         release {

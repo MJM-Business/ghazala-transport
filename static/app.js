@@ -18,8 +18,9 @@ const initialStaffPage=readStaffPage();
 let page=initialStaffPage||'landing', shipments=[], drivers=[], users=[], user=null, query='', filter='الكل', tracking='', sidebarOpen=false;
 let currentLang=localStorage.getItem('ghz-language')||'ar';
 
-let customerMode=false;
-let customerPage='entry';
+const customerAppLaunch=/^\/customer-app\/?$/.test(window.location.pathname);
+let customerMode=customerAppLaunch;
+let customerPage=customerAppLaunch?'login':'entry';
 let customerProfile=null;
 let customerShipments=[];
 let customerTrackingResult=null;
@@ -1682,6 +1683,7 @@ function staffPortalRequested(){
 }
 
 function closeCustomerPortal(){
+  if(customerAppLaunch)return customerGo(user&&accessRole()==='customer'?'home':'login');
   customerMode=false;
   customerTrackingResult=null;
   page='landing';
@@ -1737,7 +1739,7 @@ function renderCustomerPortal(){
 
   const loggedIn=!!user&&accessRole()==='customer';
   if(loggedIn&&['entry','login','register'].includes(customerPage))customerPage='home';
-  if(!loggedIn&&['home','shipments','create','account','support'].includes(customerPage))customerPage='entry';
+  if(!loggedIn&&['home','shipments','create','account','support'].includes(customerPage))customerPage=customerAppLaunch?'login':'entry';
 
   const templates={
     entry:'customerEntryTemplate',
@@ -1752,6 +1754,7 @@ function renderCustomerPortal(){
   };
 
   customerPortalRoot.innerHTML=customerTemplate(templates[customerPage]||'customerEntryTemplate');
+  if(customerAppLaunch&&customerPage==='login')customerPortalRoot.querySelector('[data-customer-action="entry"]')?.remove();
   customerShowBottomNav(loggedIn&&['home','shipments','create','account','support'].includes(customerPage));
   wireCustomerCommon();
 
@@ -1770,7 +1773,8 @@ function renderCustomerPortal(){
 
 function customerGo(next){
   const loggedIn=!!user&&accessRole()==='customer';
-  if(!loggedIn&&!['entry','login','register','tracking'].includes(next))next='entry';
+  if(!loggedIn&&!['entry','login','register','tracking'].includes(next))next=customerAppLaunch?'login':'entry';
+  if(customerAppLaunch&&next==='entry')next=loggedIn?'home':'login';
   customerPage=next;
   renderCustomerPortal();
 }
@@ -3840,9 +3844,9 @@ async function customerLogout(){
   customerPayments=[];
   customerPickupRequests=[];
   customerTrackingResult=null;
-  customerMode=false;
+  customerMode=customerAppLaunch;
   if(customerLanguageBar)customerLanguageBar.hidden=true;
-  customerPage='entry';
+  customerPage=customerAppLaunch?'login':'entry';
   page='landing';
   render();
   toast('تم تسجيل الخروج');
@@ -3977,8 +3981,8 @@ async function doLogout(){
   customerProfile=null;
   customerShipments=[];
   customerTrackingResult=null;
-  customerMode=false;
-  customerPage='entry';
+  customerMode=customerAppLaunch;
+  customerPage=customerAppLaunch?'login':'entry';
   page='landing';
   rememberStaffPage('');
   await load();
@@ -3994,7 +3998,7 @@ document.querySelector('#langSelect').onchange=e=>changeLanguage(e.target.value)
 syncPublicAuthButtons();
 
 window.addEventListener('hashchange',()=>{
-  if(staffPortalRequested()){
+  if(!customerAppLaunch&&staffPortalRequested()){
     customerMode=false;
     page='business';
     render();

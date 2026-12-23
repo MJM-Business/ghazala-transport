@@ -183,7 +183,42 @@ function shipmentSenderTitleTests(){
   }
   assert.ok(app.includes("shipmentDetailRow(ar?'اسم المستلم':'Recipient Name',s.recipient)"),'Recipient name remains in shipment details');
 }
+async function customerAppLaunchTests(){
+  for(const pathname of ['/customer-app','/customer-app/','/']){
+    const dedicated=pathname!=='/';
+    const location={pathname,hash:''};
+    const context={window:{location,scrollTo(){}},location,URLSearchParams,localStorage:{getItem:()=>null},
+      sessionStorage:{getItem:()=>null,removeItem(){}},api:async()=>({user:null}),render(){},
+      renderCustomerPortal(){},toast(){},staffPortalRequested:()=>false,customerLanguageBar:null};
+    vm.createContext(context);
+    vm.runInContext(section(app,'const icons=','let customerProfile=null;'),context);
+    vm.runInContext("var customerProfile=null,customerShipments=[],customerNotifications=[],customerOffers=[],customerTrackingResult=null,customerCommercialProfile=null,customerInvoices=[],customerPayments=[],customerPickupRequests=[];",context);
+    const start=app.indexOf('function customerTrackingAwbFromHash(){');
+    const end=app.indexOf('\n}\n',app.indexOf('async function load(){'))+3;
+    vm.runInContext(app.slice(start,end),context);
+    vm.runInContext(section(app,'function customerGo(next){','function wireCustomerCommon(){'),context);
+    vm.runInContext(section(app,'async function customerLogout(){','function bindShipmentButtons(){'),context);
+    await context.load();
+    assert.equal(vm.runInContext('customerMode',context),dedicated);
+    assert.equal(vm.runInContext('customerPage',context),dedicated?'login':'entry');
+    if(dedicated){
+      context.customerGo('register');
+      assert.equal(vm.runInContext('customerPage',context),'register');
+      context.customerGo('entry');
+      assert.equal(vm.runInContext('customerPage',context),'login');
+      await context.customerLogout();
+      assert.equal(vm.runInContext('customerPage',context),'login');
+      assert.equal(vm.runInContext('customerMode',context),true);
+      context.api=async()=>({user:{role:'customer'}});
+      context.accessRole=()=> 'customer';
+      context.customerRefresh=async()=>{};
+      await context.load();
+      assert.equal(vm.runInContext('customerPage',context),'home');
+    }
+  }
+}
 (async()=>{
+  await customerAppLaunchTests();
   shipmentSenderTitleTests();
   const localeContext={window:{}};vm.createContext(localeContext);
   for(const name of ['locales.js','ops-locales.js','landing-locales.js','workflow-locales.js'])vm.runInContext(fs.readFileSync(path.join(root,'static',name),'utf8'),localeContext);

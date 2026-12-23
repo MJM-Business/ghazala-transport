@@ -50,3 +50,20 @@ jobs:
           name: ghazala-v1.0.0-local-test-apks
           path: output/
           if-no-files-found: error
+      - name: Build wireless customer test APK
+        run: |
+          set -eu
+          gradle -p android-customer --no-daemon -PghazalaLocalTest=true -PghazalaWirelessTest=true :app:assembleDebug
+          mkdir -p wireless-output
+          cp android-customer/app/build/outputs/apk/debug/app-debug.apk wireless-output/ghazala-customer-v1.0.0-wifi-test.apk
+          BT="$ANDROID_HOME/build-tools/34.0.0"
+          "$BT/apksigner" verify --verbose wireless-output/ghazala-customer-v1.0.0-wifi-test.apk
+          "$BT/aapt" dump badging wireless-output/ghazala-customer-v1.0.0-wifi-test.apk | grep -F "package: name='com.ghazalatransport.customer.wirelesstest'"
+          cd wireless-output
+          sha256sum *.apk > SHA256SUMS.txt
+          git rev-parse HEAD > SOURCE-COMMIT.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ghazala-customer-v1.0.0-wifi-test-apk
+          path: wireless-output/
+          if-no-files-found: error

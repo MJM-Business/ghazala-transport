@@ -15,7 +15,7 @@ import android.widget.Toast;
 
 public class MainActivity extends Activity {
     private static final String APP_URL = BuildConfig.LOCAL_ACCEPTANCE
-        ? "http://127.0.0.1:8005/customer-app/?source=android-v3&screen=login"
+        ? "http://" + BuildConfig.LOCAL_TEST_HOST + ":8005/customer-app/?source=android-v3&screen=login"
         : "https://ghazala-transport-staging.onrender.com/customer-app/?source=android-v3&screen=login";
     private WebView webView;
     private ProgressBar progress;
@@ -63,7 +63,7 @@ public class MainActivity extends Activity {
                 if (!BuildConfig.LOCAL_ACCEPTANCE) return false;
                 android.net.Uri uri = request.getUrl();
                 return !"http".equalsIgnoreCase(uri.getScheme())
-                    || !"127.0.0.1".equals(uri.getHost())
+                    || !BuildConfig.LOCAL_TEST_HOST.equals(uri.getHost())
                     || uri.getPort() != 8005 || uri.getUserInfo() != null;
             }
 
@@ -75,7 +75,7 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 progress.setVisibility(View.GONE);
-                if (url != null && url.contains("/customer-app")) {
+                if (!BuildConfig.LOCAL_ACCEPTANCE && url != null && url.contains("/customer-app")) {
                     view.clearHistory();
                     view.postDelayed(() -> view.evaluateJavascript(
                         "if(window.openCustomerLogin){window.openCustomerLogin();}",
