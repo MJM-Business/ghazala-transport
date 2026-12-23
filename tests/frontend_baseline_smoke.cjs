@@ -164,11 +164,15 @@ async function statusTests(){
 function shipmentSenderTitleTests(){
   const record={awb:'GHZ-TITLE',sender_name:'Sender & Co',sender_phone:'111111',recipient:'Receiver Name',phone:'222222',origin:'Jeddah',destination:'Jazan',status:'created'};
   const context={currentLang:'en',esc:value=>String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;'),phrase:value=>value,money:String,
-    isDeliveredRecord:()=>false,badge:()=>'',ghazalaCityDisplay:value=>value,canReceiveAtCurrentBranch:()=>false,canUpdateAtCurrentBranch:()=>false,
+    isDeliveredRecord:()=>false,badge:()=>'',ghazalaCityDisplay:value=>value,canReceiveAtCurrentBranch:()=>false,canUpdateAtCurrentBranch:()=>false,hasPermission:()=>false,shipmentOperationalLabel:value=>value||'',
     shipments:[record],filter:'الكل',query:''};
   vm.createContext(context);
   vm.runInContext(section(app,'function shipmentSenderTitle(','function shipmentsPage('),context);
   vm.runInContext(app.split('\n').find(line=>line.startsWith('function filtered(')),context);
+  vm.runInContext(section(app,'function shipmentCard(','function filtered('),context);
+  const legacyCard=context.shipmentCard(record);
+  assert.match(legacyCard,/<span class="push ship-name">Sender &amp; Co<\/span>/);
+  assert.match(legacyCard,/Receiver Name/);
   const card=context.simpleShipmentCard(record);
   assert.match(card,/<h3>Sender &amp; Co<\/h3>/);
   assert.match(card,/<small>111111<\/small>/);
