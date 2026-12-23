@@ -823,7 +823,7 @@ function shipmentCard(s){
   const paymentSummary=s.cod?`${codLabel} ${money(s.cod)}`:phrase(s.payment_status||'غير مدفوع');
   return `<article class="card shipment"><div class="shipment-top"><span class="awb">${esc(s.awb)}</span>${badge(s.status)}<span class="push ship-name">${esc(s.recipient)}</span></div>${contactLine?`<div class="ship-phone">${contactLine}</div>`:''}<div class="ship-route"><span>◉ ${esc(ghazalaCityDisplay(s.origin,currentLang))}</span><span class="route-arrow">←</span><span>${esc(ghazalaCityDisplay(s.destination,currentLang))} ◉</span><span class="push">${paymentSummary}</span></div>${metadata.length?`<div class="record-meta">${metadata.join('')}</div>`:''}<div class="ship-bottom"><span class="kpi-note">${esc(shipmentOperationalLabel(s.stage))}</span><button class="btn light small" data-track="${esc(s.awb)}">تفاصيل التتبع</button>${hasPermission('shipments.assign')?`<button class="btn light small" data-reassign="${esc(s.awb)}">السائق / ETA</button>`:''}${hasPermission('shipments.status')?`<button class="btn primary small" data-status="${esc(s.awb)}">تحديث الحالة</button>`:''}</div></article>`
 }
-function filtered(){return shipments.filter(s=>(filter==='الكل'||s.status===filter)&&(!query||[s.awb,s.recipient,s.phone,s.origin,s.destination].some(x=>String(x).includes(query))))}
+function filtered(){return shipments.filter(s=>(filter==='الكل'||s.status===filter)&&(!query||[s.awb,s.sender_name,s.sender_phone,s.recipient,s.phone,s.origin,s.destination].some(x=>String(x).includes(query))))}
 function home(){return `${head('KSA · مركز العمليات','مركز العمليات اللوجستية','إدارة الشحنات بين المدن والفروع',`<button class="btn primary" data-action="create">＋ إنشاء شحنة</button>`)}<div class="grid kpis">${kpi('الشحنات النشطة','1,420','زيادة 12% عن الشهر الماضي','▤')}${kpi('جاهزة للتسليم','215','مع 26 مندوباً','✓','positive')}${kpi('شحنات المسار','384','شبكة الفروع','⇄')}${kpi('تنبيهات لوجستية','04','تحتاج إلى متابعة فورية','⚠','negative')}</div><div class="grid dashboard-grid"><section><div class="dark-card"><div class="eyebrow" style="color:#e7c3a5">KSA · REGIONAL</div><h2>أهلاً بك في غزالا ترانسبورت</h2><p>مركز التشغيل الوطني للفروع والمسارات</p><div class="dark-kpis"><div><b>99.2%</b><span>الالتزام بالمواعيد</span></div><div><b>48</b><span>شحنة هذا اليوم</span></div><div><b>2</b><span>اتجاهاً على المسار</span></div></div></div><div class="section-title"><h2>الشحنات الأخيرة</h2><button class="link" data-page="shipments">عرض الكل ←</button></div><div class="shipment-list">${shipments.slice(0,4).map(shipmentCard).join('')}</div></section><aside><div class="card"><div class="section-title" style="margin-top:0"><h2>حالة العمليات</h2><span class="badge green">نشط</span></div><div class="summary-row"><span>قيد التوصيل</span><b>1,036</b></div><div class="summary-row"><span>في مراكز الفرز</span><b>246</b></div><div class="summary-row"><span>تأخير يحتاج متابعة</span><b class="negative">04</b></div><div class="summary-row"><span>تم التسليم اليوم</span><b class="positive">215</b></div><div style="margin:17px 0 6px;display:flex;justify-content:space-between;font-size:12px"><span>أداء التوصيل اليومي</span><b>94.6%</b></div><div class="progress"><span style="width:94.6%"></span></div></div><div class="card" style="margin-top:13px"><div class="section-title" style="margin-top:0"><h2>إجراءات سريعة</h2></div><div class="grid" style="grid-template-columns:1fr 1fr"><button class="btn light" data-action="create">＋ شحنة جديدة</button><button class="btn light" data-page="tracking">⌕ تتبع شحنة</button><button class="btn light" data-page="dispatch">⇄ إدارة الفروع</button><button class="btn light" data-page="analytics">▥ التقارير</button></div></div><div class="promo" style="margin-top:13px"><h3>شحنك يصل بثقة</h3><p>شبكة تشغيلية قابلة للتوسع في جميع الفروع.</p></div></aside></div>`}
 function canUpdateAtCurrentBranch(s){
   if(!user||accessRole()==='customer'||!hasPermission('shipments.status'))return false;
@@ -928,6 +928,7 @@ function shipmentDetailsModal(awb){
   if(mark)mark.onclick=()=>markShipmentPaid(mark.dataset.markPaid);
 }
 
+function shipmentSenderTitle(s){return String(s.sender_name||'').trim()||'—';}
 function simpleShipmentCard(s){
   const delivered=isDeliveredRecord(s);
   const payment=s.cod?`${phrase('التحصيل عند الاستلام COD')}: ${money(s.cod)}`:phrase(s.payment_status||'غير مدفوع');
@@ -935,8 +936,8 @@ function simpleShipmentCard(s){
     <div class="simple-shipment-head">
       <div>
         <span class="awb">${esc(s.awb)}</span>
-        <h3>${esc(s.recipient||phrase('المستلم'))}</h3>
-        <small>${s.phone?esc(s.phone):''}</small>
+        <h3>${esc(shipmentSenderTitle(s))}</h3>
+        <small>${s.sender_phone?esc(s.sender_phone):''}</small>
       </div>
       ${badge(s.status)}
     </div>
@@ -972,7 +973,7 @@ function shipmentsPage(){
       ${delayed?kpi('تحتاج متابعة',delayed,'تأخير','⚠','negative'):''}
     </div>
     <div class="simple-shipment-toolbar">
-      <label class="search simple-shipment-search">⌕ <input id="shipSearch" placeholder="رقم الشحنة أو اسم المستلم" value="${esc(query)}"></label>
+      <label class="search simple-shipment-search">⌕ <input id="shipSearch" placeholder="${esc(phrase('رقم الشحنة أو اسم المستلم')+' / '+phrase('المرسل'))}" value="${esc(query)}"></label>
       ${canManage?'<button class="btn accent" data-action="create">＋ إنشاء شحنة</button>':''}
     </div>
     <div class="tabs simple-shipment-tabs">

@@ -161,10 +161,29 @@ async function statusTests(){
   context.statusModal('GHZ-B');await fields['#saveStatus'].onclick();
   assert.deepEqual(opened,['GHZ-B']);
 }
+function shipmentSenderTitleTests(){
+  const record={awb:'GHZ-TITLE',sender_name:'Sender & Co',sender_phone:'111111',recipient:'Receiver Name',phone:'222222',origin:'Jeddah',destination:'Jazan',status:'created'};
+  const context={currentLang:'en',esc:value=>String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;'),phrase:value=>value,money:String,
+    isDeliveredRecord:()=>false,badge:()=>'',ghazalaCityDisplay:value=>value,canReceiveAtCurrentBranch:()=>false,canUpdateAtCurrentBranch:()=>false,
+    shipments:[record],filter:'الكل',query:''};
+  vm.createContext(context);
+  vm.runInContext(section(app,'function shipmentSenderTitle(','function shipmentsPage('),context);
+  vm.runInContext(app.split('\n').find(line=>line.startsWith('function filtered(')),context);
+  const card=context.simpleShipmentCard(record);
+  assert.match(card,/<h3>Sender &amp; Co<\/h3>/);
+  assert.match(card,/<small>111111<\/small>/);
+  assert.doesNotMatch(card,/<h3>Receiver Name<\/h3>/);
+  assert.match(context.simpleShipmentCard({...record,sender_name:'  ',sender_phone:''}),/<h3>—<\/h3>/);
+  for(const term of ['Sender','111111','Receiver','222222']){
+    context.query=term;assert.equal(context.filtered().length,1);
+  }
+  assert.ok(app.includes("shipmentDetailRow(ar?'اسم المستلم':'Recipient Name',s.recipient)"),'Recipient name remains in shipment details');
+}
 (async()=>{
+  shipmentSenderTitleTests();
   const localeContext={window:{}};vm.createContext(localeContext);
   for(const name of ['locales.js','ops-locales.js','landing-locales.js','workflow-locales.js'])vm.runInContext(fs.readFileSync(path.join(root,'static',name),'utf8'),localeContext);
   for(const key of ['مبالغ التحصيل المطلوبة','قيمة رسوم الشحن المسجلة (شاملة الضريبة)','إثبات التسليم محفوظ (للقراءة فقط)','Complete delivery through the POD screen with a valid OTP and signature.'])for(const language of ['ar','en','ur','hi'])assert.ok(localeContext.window.LOCALES[language].phrases[key]);
   const pod=await podTests(),pdf=await pdfTests();await statusTests();
-  console.log(JSON.stringify({ok:true,offline:true,pod,pdf,status:'delivered opens correct POD',locales:4},null,2));
+  console.log(JSON.stringify({ok:true,offline:true,pod,pdf,status:'delivered opens correct POD',shipmentTitle:'sender',locales:4},null,2));
 })().catch(error=>{console.error(error);process.exitCode=1});
