@@ -1,7 +1,7 @@
 name: Ghazala local release verification
 on:
   push:
-    branches: [local-release-v1.0.0]
+    branches: [local-release-v1.0.0, full-improvement-checklist]
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,6 +23,11 @@ jobs:
           APP_ENV: development
           GHAZALA_DB_PATH: ${{ github.workspace }}/work/ghazala.sqlite3
       - run: python -m unittest discover -s tests -p 'test_backup_recovery.py' -v
+      - name: Verify encrypted backup and isolated migration rehearsal
+        run: |
+          mkdir -p "$RUNNER_TEMP/ghz-private"
+          python scripts/backup_db.py --generate-key --key-file "$RUNNER_TEMP/ghz-private/test.key"
+          python scripts/upgrade_rehearsal.py --database "$GITHUB_WORKSPACE/work/ghazala.sqlite3" --output-dir "$RUNNER_TEMP/ghz-backups" --key-file "$RUNNER_TEMP/ghz-private/test.key"
       - run: python -m unittest discover -s tests -p 'test_release_security.py' -v
       - run: python tests/test_baseline_regression.py
       - run: node tests/frontend_baseline_smoke.cjs

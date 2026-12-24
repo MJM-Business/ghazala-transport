@@ -4,6 +4,13 @@ plugins {
 
 def localAcceptance = providers.gradleProperty('ghazalaLocalTest').orElse('false').get() == 'true'
 
+// A release requires the verified final HTTPS host. Debug/staging behavior stays unchanged.
+def productionHost = providers.gradleProperty('ghazalaProductionHost').orElse('').get().trim().toLowerCase(java.util.Locale.ROOT)
+if (productionHost && (!productionHost.matches('[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?') || !productionHost.contains('.') || productionHost.contains('..') || productionHost == 'ghazala-transport-staging.onrender.com' || productionHost.matches('[0-9.]+'))) {
+    throw new GradleException('ghazalaProductionHost must be the final DNS hostname, without scheme or path')
+}
+def defaultHost = 'ghazala-transport-staging.onrender.com'
+
 android {
     buildFeatures { buildConfig true }
     namespace 'com.ghazalatransport.pos'
@@ -16,7 +23,8 @@ android {
         versionCode 30
         versionName '0.30.0-bold-title-arabic-names'
         buildConfigField 'boolean', 'LOCAL_ACCEPTANCE', 'false'
-        manifestPlaceholders = [ghazalaAppLabel: 'Ghazala POS']
+        buildConfigField 'String', 'ONLINE_HOST', ('"' + defaultHost + '"')
+        manifestPlaceholders = [ghazalaAppLabel: 'Ghazala POS', ghazalaCleartext: 'false']
     }
 
     buildTypes {
@@ -26,10 +34,11 @@ android {
                 applicationIdSuffix '.localtest'
                 versionNameSuffix '-local-v1.0.0'
                 buildConfigField 'boolean', 'LOCAL_ACCEPTANCE', 'true'
-                manifestPlaceholders = [ghazalaAppLabel: 'Ghazala POS TEST']
+                manifestPlaceholders = [ghazalaAppLabel: 'Ghazala POS TEST', ghazalaCleartext: 'true']
             }
         }
         release {
+            buildConfigField 'String', 'ONLINE_HOST', ('"' + productionHost + '"')
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
         }
@@ -149,4 +158,11 @@ tasks.register('writeReceiptReferenceLogo') {
 
 tasks.named('preBuild').configure {
     dependsOn tasks.named('writeReceiptReferenceLogo')
+}
+
+// Prevent an installable release from being assembled with an empty or staging destination.
+gradle.taskGraph.whenReady { graph ->
+    if (graph.allTasks.any { it.name in ['assembleRelease','bundleRelease','packageRelease'] } && (!productionHost || localAcceptance)) {
+        throw new GradleException('A production release requires ghazalaProductionHost and must not use local test mode')
+    }
 }

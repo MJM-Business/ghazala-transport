@@ -16,7 +16,7 @@ import android.widget.Toast;
 public class MainActivity extends Activity {
     private static final String APP_URL = BuildConfig.LOCAL_ACCEPTANCE
         ? "http://" + BuildConfig.LOCAL_TEST_HOST + ":8005/customer-app/?source=android-v3&screen=login"
-        : "https://ghazala-transport-staging.onrender.com/customer-app/?source=android-v3&screen=login";
+        : "https://" + BuildConfig.ONLINE_HOST + "/customer-app/?source=android-v3&screen=login";
     private WebView webView;
     private ProgressBar progress;
 

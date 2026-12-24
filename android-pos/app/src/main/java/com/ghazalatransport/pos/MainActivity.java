@@ -43,7 +43,7 @@ public class MainActivity extends Activity {
     private static final String PREF_SERVER_URL = "server_url";
     private static final String ONLINE_POS_URL = BuildConfig.LOCAL_ACCEPTANCE
             ? "http://127.0.0.1:8005/pos/"
-            : "https://ghazala-transport-staging.onrender.com/pos/";
+            : "https://" + BuildConfig.ONLINE_HOST + "/pos/";
     private WebView webView;
     private ProgressBar progress;
     private SharedPreferences prefs;
@@ -620,7 +620,7 @@ public class MainActivity extends Activity {
                     && "127.0.0.1".equals(uri.getHost()) && uri.getPort() == 8005;
         }
         return "https".equalsIgnoreCase(uri.getScheme())
-                && "ghazala-transport-staging.onrender.com".equalsIgnoreCase(uri.getHost())
+                && BuildConfig.ONLINE_HOST.equalsIgnoreCase(uri.getHost())
                 && (uri.getPort() == -1 || uri.getPort() == 443);
     }
 

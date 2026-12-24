@@ -4,6 +4,13 @@ def localAcceptance = providers.gradleProperty('ghazalaLocalTest').orElse('false
 def wirelessAcceptance = providers.gradleProperty('ghazalaWirelessTest').orElse('false').get() == 'true'
 if (wirelessAcceptance && !localAcceptance) throw new GradleException('Wireless test requires ghazalaLocalTest=true')
 
+// A release requires the verified final HTTPS host. Debug/staging behavior stays unchanged.
+def productionHost = providers.gradleProperty('ghazalaProductionHost').orElse('').get().trim().toLowerCase(java.util.Locale.ROOT)
+if (productionHost && (!productionHost.matches('[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?') || !productionHost.contains('.') || productionHost.contains('..') || productionHost == 'ghazala-transport-staging.onrender.com' || productionHost.matches('[0-9.]+'))) {
+    throw new GradleException('ghazalaProductionHost must be the final DNS hostname, without scheme or path')
+}
+def defaultHost = 'ghazala-transport-staging.onrender.com'
+
 android {
     buildFeatures { buildConfig true }
     namespace 'com.ghazalatransport.customer'
@@ -16,6 +23,7 @@ android {
         versionCode 3
         versionName '1.0.2'
         buildConfigField 'boolean', 'LOCAL_ACCEPTANCE', 'false'
+        buildConfigField 'String', 'ONLINE_HOST', ('"' + defaultHost + '"')
         buildConfigField 'String', 'LOCAL_TEST_HOST', '"127.0.0.1"'
         manifestPlaceholders = [ghazalaAppLabel: 'Ghazala', ghazalaCleartext: 'false']
     }
@@ -32,9 +40,17 @@ android {
             }
         }
         release {
+            buildConfigField 'String', 'ONLINE_HOST', ('"' + productionHost + '"')
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
         }
     }
 }
 dependencies {}
+
+// Prevent an installable release from being assembled with an empty or staging destination.
+gradle.taskGraph.whenReady { graph ->
+    if (graph.allTasks.any { it.name in ['assembleRelease','bundleRelease','packageRelease'] } && (!productionHost || localAcceptance)) {
+        throw new GradleException('A production release requires ghazalaProductionHost and must not use local test mode')
+    }
+}
