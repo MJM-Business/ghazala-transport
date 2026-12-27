@@ -307,6 +307,36 @@ class BaselineRegression(unittest.TestCase):
         self.assertEqual(shipment["tracking_sms"], "demo")
         return shipment
 
+    def test_shipment_detail_edit_is_scoped_and_preserves_lifecycle_finances(self):
+        shipment = self.new_shipment()
+        sid, awb = shipment["id"], shipment["awb"]
+        path = "/api/shipments/" + awb + "/details"
+        self.require(None, "PATCH", path, {"sender_name":"Guest"}, status=401)
+        self.require("employee", "PATCH", path, {"sender_name":"Courier"}, status=403)
+        self.require("admin", "PATCH", path, {"total_fee":1}, status=400)
+        self.require("admin", "PATCH", path, {"pieces":1.5}, status=400)
+        result, _ = self.require("admin", "PATCH", path, {"sender_name":"Corrected Sender","pieces":2,"package_description":"Updated parcel"})
+        self.assertEqual(result["sender_name"], "Corrected Sender")
+        self.assertEqual(result["pieces"], 2)
+        self.assertEqual(result["total_fee"], shipment["total_fee"])
+        self.assertEqual(result["status"], shipment["status"])
+        self.assertEqual(len(self.query("SELECT id FROM parcel_stickers WHERE shipment_id=? AND is_active=1", (sid,))), 2)
+        manager = self.query("SELECT id FROM users WHERE username=?", (CREDENTIALS["manager"][0],))[0]["id"]
+        for branch in (shipment["origin_branch_id"],shipment["destination_branch_id"]):
+            self.execute("DELETE FROM user_branches WHERE user_id=?", (manager,))
+            self.execute("INSERT INTO user_branches(user_id,branch_id) VALUES(?,?)", (manager,branch))
+            result, _ = self.require("manager","PATCH",path,{"recipient":"Branch corrected "+str(branch)})
+            self.assertEqual(result["recipient"], "Branch corrected "+str(branch))
+        self.execute("DELETE FROM user_branches WHERE user_id=?", (manager,))
+        self.require("manager","PATCH",path,{"recipient":"Outside scope"},status=403)
+        self.execute("INSERT INTO delivery_otps(shipment_id,code_hash,expires_at,created_at) VALUES(?,?,?,?)",
+                     (sid,"test-hash",int(time.time())+300,int(time.time())))
+        self.require("admin","PATCH",path,{"recipient":"OTP locked"},status=409)
+        self.execute("DELETE FROM delivery_otps WHERE shipment_id=?", (sid,))
+        self.execute("UPDATE shipments SET status=? WHERE id=?", (DELIVERED,sid))
+        self.require("admin","PATCH",path,{"sender_name":"Locked"},status=409)
+        self.assertTrue(self.query("SELECT * FROM audit_events WHERE action='shipment.updated' AND entity_id=?", (str(sid),)))
+
     def test_super_admin_shipment_deletion_is_password_guarded_and_archived(self):
         shipment = self.new_shipment()
         sid, awb = shipment["id"], shipment["awb"]

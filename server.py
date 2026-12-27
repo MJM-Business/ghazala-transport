@@ -9198,6 +9198,39 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json({"error":"Campaign coupon code is already in use."},409)
                 row=campaign_rows(c,parts[2])
                 return self.send_json(row)
+            if len(parts)==4 and parts[:2]==['api','shipments'] and parts[3]=='details':
+                row=self.mutation_plan['existing']
+                state=transitions.canonical(row['status'])
+                if state not in ('created','received','at_origin','dispatched','in_transit','at_destination','out_for_delivery','delayed'):
+                    return self.send_json({'error':'Completed or unsupported shipment status cannot be edited.'},409)
+                if c.execute('SELECT 1 FROM pod_records WHERE shipment_id=?',(row['id'],)).fetchone() or c.execute(
+                    'SELECT 1 FROM delivery_otps WHERE shipment_id=? AND (verified_at IS NOT NULL OR expires_at>?)',
+                    (row['id'],int(time.time()))
+                ).fetchone():
+                    return self.send_json({'error':'Shipment details are locked while delivery verification is active or completed.'},409)
+                fields={}
+                limits={'sender_name':160,'sender_phone':40,'sender_address':500,'recipient':160,
+                        'phone':40,'recipient_address':500,'package_description':2000}
+                for key,value in data.items():
+                    if key=='pieces':
+                        if isinstance(value,bool) or not isinstance(value,int) or not 1<=value<=100:
+                            return self.send_json({'error':'Pieces must be a whole number between 1 and 100.'},400)
+                    else:
+                        if not isinstance(value,str):
+                            return self.send_json({'error':'Shipment details must be text.'},400)
+                        value=value.strip()
+                        if len(value)>limits[key] or (key in ('sender_name','sender_phone','recipient','phone') and not value):
+                            return self.send_json({'error':'Check required sender/recipient details and field lengths.'},400)
+                    if value!=row[key]:
+                        fields[key]=value
+                if fields:
+                    c.execute('UPDATE shipments SET '+','.join(key+'=?' for key in fields)+
+                              ',updated_at=CURRENT_TIMESTAMP WHERE id=?',(*fields.values(),row['id']))
+                    if 'pieces' in fields:
+                        ensure_shipment_documents(c,row['id'],user['id'])
+                    record_shipment_document_event(c,row['id'],'documents.details_updated',user,
+                        metadata={'awb':row['awb'],'fields':sorted(fields)},request=self)
+                return self.send_json(dict(c.execute(shipment_query()+' WHERE s.id=?',(row['id'],)).fetchone()))
             if len(parts)==3 and parts[:2]==["api","shipments"]:
                 awb=parts[2]; row=c.execute("SELECT * FROM shipments WHERE awb=?",(awb,)).fetchone()
                 if not row: return self.send_json({"error":"Shipment not found"},404)

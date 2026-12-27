@@ -9,6 +9,11 @@ import re
 AUDIT_ENTITY={'shipments':'shipment','drivers':'driver','routes':'route','branches':'branch',
     'vehicles':'vehicle','clients':'client','campaigns':'campaign','users':'user','notifications':'notification'}
 
+SHIPMENT_DETAIL_FIELDS=frozenset({
+    'sender_name','sender_phone','sender_address','recipient','phone','recipient_address',
+    'package_description','pieces'
+})
+
 def require(ctx, permission):
     if not auth.allowed(ctx,permission): raise auth.AccessDenied('You do not have permission for this action.')
 
@@ -104,6 +109,10 @@ def authorize_mutation(con,ctx,method,parts,data):
         'clients':'clients.manage','campaigns':'campaigns.manage','pricing':'pricing.manage'}
     if entity=='routes' and action=='receive': permission='shipments.status'
     elif entity=='shipments' and action in ('otp','pod'): permission='pod.create'
+    elif entity=='shipments' and method=='PATCH' and action=='details':
+        permission='shipments.edit'
+        if not isinstance(data,dict) or not data or set(data)-SHIPMENT_DETAIL_FIELDS:
+            raise ValueError('Unsupported shipment detail fields.')
     elif entity=='shipments' and method=='PATCH':
         permission='shipments.read'
         checks={'status':'shipments.status','eta':'shipments.edit','driver_id':'shipments.assign','payment_status':'shipments.payment'}
