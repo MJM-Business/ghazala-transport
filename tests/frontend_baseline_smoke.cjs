@@ -165,12 +165,20 @@ function shipmentSenderTitleTests(){
   const record={awb:'GHZ-TITLE',sender_name:'Sender & Co',sender_phone:'111111',recipient:'Receiver Name',phone:'222222',origin:'Jeddah',destination:'Jazan',status:'created'};
   const context={currentLang:'en',esc:value=>String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;'),phrase:value=>value,money:String,
     isDeliveredRecord:()=>false,badge:()=>'',ghazalaCityDisplay:value=>value,canReceiveAtCurrentBranch:()=>false,canUpdateAtCurrentBranch:()=>false,hasPermission:()=>false,shipmentOperationalLabel:value=>value||'',
-    shipments:[record],filter:'الكل',query:''};
+    shipments:[record],filter:'الكل',query:'',user:null,accessRole:()=>context.user?.access_role};
   vm.createContext(context);
   vm.runInContext(section(app,'function shipmentSenderTitle(','function shipmentsPage('),context);
   vm.runInContext(app.split('\n').find(line=>line.startsWith('function filtered(')),context);
   vm.runInContext(section(app,'function shipmentCard(','function filtered('),context);
+  assert.doesNotMatch(context.simpleShipmentCard(record),/data-delete-shipment/);
+  context.user={access_role:'branch_manager',global_scope:false};
+  assert.doesNotMatch(context.simpleShipmentCard(record),/data-delete-shipment/);
+  context.user={access_role:'system_admin',global_scope:false};
+  assert.doesNotMatch(context.simpleShipmentCard(record),/data-delete-shipment/);
+  context.user={access_role:'system_admin',global_scope:true};
+  assert.match(context.simpleShipmentCard(record),/data-delete-shipment="GHZ-TITLE"/);
   const legacyCard=context.shipmentCard(record);
+  assert.match(legacyCard,/data-delete-shipment="GHZ-TITLE"/);
   assert.match(legacyCard,/<span class="push ship-name">Sender &amp; Co<\/span>/);
   assert.match(legacyCard,/Receiver Name/);
   const card=context.simpleShipmentCard(record);
@@ -182,6 +190,39 @@ function shipmentSenderTitleTests(){
     context.query=term;assert.equal(context.filtered().length,1);
   }
   assert.ok(app.includes("shipmentDetailRow(ar?'اسم المستلم':'Recipient Name',s.recipient)"),'Recipient name remains in shipment details');
+}
+
+async function shipmentDeletionModalTests(){
+  const record={awb:'GHZ/TEST',sender_name:'Test sender'};
+  const input=field(),submit=field(),error=field();
+  const form={elements:{password:input},querySelector:()=>submit};
+  const root={innerHTML:'',querySelector:selector=>selector==='#deleteShipmentForm'?form:error};
+  const calls=[],messages=[];
+  let rejected=true,reloads=0,closed=0;
+  const context={user:{access_role:'system_admin',global_scope:true},accessRole:()=>context.user?.access_role,
+    currentLang:'en',shipments:[record],esc:String,document:{querySelector:()=>root},
+    wireModal(){},closeModal(){closed++},load:async()=>{reloads++},toast:text=>messages.push(text),
+    api:async (path,options)=>{calls.push([path,options]);if(rejected)throw Error('Incorrect password');return {ok:true};}};
+  vm.createContext(context);
+  vm.runInContext(section(app,'function shipmentSenderTitle(','function simpleShipmentCard('),context);
+  context.deleteShipmentModal(record.awb);
+  assert.match(root.innerHTML,/type="password"/);
+  assert.match(root.innerHTML,/GHZ\/TEST/);
+  input.value='incorrect';
+  await form.onsubmit({preventDefault(){}});
+  assert.match(error.textContent,/Incorrect password/);
+  assert.equal(input.value,'');
+  assert.equal(submit.disabled,false);
+  assert.equal(reloads,0);
+  rejected=false;
+  input.value='test-password';
+  await form.onsubmit({preventDefault(){}});
+  assert.equal(calls[1][0],'/api/shipments/GHZ%2FTEST');
+  assert.equal(calls[1][1].method,'DELETE');
+  assert.equal(JSON.parse(calls[1][1].body).password,'test-password');
+  assert.equal(reloads,1);
+  assert.equal(closed,1);
+  assert.equal(messages[0],'Shipment deleted');
 }
 async function customerAppLaunchTests(){
   for(const pathname of ['/customer-app','/customer-app/','/']){
@@ -220,9 +261,10 @@ async function customerAppLaunchTests(){
 (async()=>{
   await customerAppLaunchTests();
   shipmentSenderTitleTests();
+  await shipmentDeletionModalTests();
   const localeContext={window:{}};vm.createContext(localeContext);
   for(const name of ['locales.js','ops-locales.js','landing-locales.js','workflow-locales.js'])vm.runInContext(fs.readFileSync(path.join(root,'static',name),'utf8'),localeContext);
   for(const key of ['مبالغ التحصيل المطلوبة','قيمة رسوم الشحن المسجلة (شاملة الضريبة)','إثبات التسليم محفوظ (للقراءة فقط)','Complete delivery through the POD screen with a valid OTP and signature.'])for(const language of ['ar','en','ur','hi'])assert.ok(localeContext.window.LOCALES[language].phrases[key]);
   const pod=await podTests(),pdf=await pdfTests();await statusTests();
-  console.log(JSON.stringify({ok:true,offline:true,pod,pdf,status:'delivered opens correct POD',shipmentTitle:'sender',locales:4},null,2));
+  console.log(JSON.stringify({ok:true,offline:true,pod,pdf,status:'delivered opens correct POD',shipmentTitle:'sender',shipmentDeletion:'password and scope',locales:4},null,2));
 })().catch(error=>{console.error(error);process.exitCode=1});

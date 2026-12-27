@@ -307,6 +307,32 @@ class BaselineRegression(unittest.TestCase):
         self.assertEqual(shipment["tracking_sms"], "demo")
         return shipment
 
+    def test_super_admin_shipment_deletion_is_password_guarded_and_archived(self):
+        shipment = self.new_shipment()
+        sid, awb = shipment["id"], shipment["awb"]
+        path = "/api/shipments/" + awb
+        before = self.query("SELECT * FROM shipment_document_events WHERE shipment_id=?", (sid,))
+        self.assertTrue(before)
+        self.require(None, "DELETE", path, {"password": CREDENTIALS["admin"][1]}, status=401)
+        self.require("manager", "DELETE", path, {"password": CREDENTIALS["manager"][1]}, status=403)
+        self.require("admin", "DELETE", path, {"password": "wrong"}, status=403)
+        self.assertTrue(self.query("SELECT * FROM shipments WHERE id=?", (sid,)))
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.execute("DELETE FROM shipment_document_events WHERE shipment_id=?", (sid,))
+        result, _ = self.require("admin", "DELETE", path, {"password": CREDENTIALS["admin"][1]})
+        self.assertEqual(result["deleted_awb"], awb)
+        self.assertFalse(self.query("SELECT * FROM shipments WHERE id=?", (sid,)))
+        archive = self.query("SELECT snapshot_json FROM deleted_shipment_archive WHERE awb=?", (awb,))
+        self.assertEqual(len(archive), 1)
+        self.assertEqual(json.loads(archive[0]["snapshot_json"])["shipment_document_events"], before)
+        self.assertFalse(self.query("SELECT * FROM shipment_deletion_guard"))
+        self.assertTrue(self.query("SELECT * FROM audit_events WHERE action='shipment.deleted'"))
+        protected = self.new_shipment()
+        self.execute("UPDATE shipments SET payment_status='مدفوع' WHERE id=?", (protected["id"],))
+        self.require("admin", "DELETE", "/api/shipments/" + protected["awb"],
+                     {"password": CREDENTIALS["admin"][1]}, status=409)
+        self.assertTrue(self.query("SELECT * FROM shipments WHERE id=?", (protected["id"],)))
+
     def route_payload(self, shipments, driver, vehicle, **overrides):
         data = {
             "origin": "جدة", "destination": "جازان",

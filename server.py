@@ -4190,6 +4190,29 @@ def _shipment_document_language_v29(c):
                  END""")
 
 
+def _guarded_shipment_deletion_v30(c):
+    """Retain immutable snapshots when a Super Admin removes an active shipment."""
+    c.execute("""CREATE TABLE IF NOT EXISTS deleted_shipment_archive (
+      id INTEGER PRIMARY KEY, shipment_id INTEGER NOT NULL, awb TEXT NOT NULL,
+      deleted_by INTEGER NOT NULL, deleted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      snapshot_json TEXT NOT NULL
+    )""")
+    c.execute("""CREATE TABLE IF NOT EXISTS shipment_deletion_guard (
+      shipment_id INTEGER PRIMARY KEY
+    )""")
+    c.execute("""CREATE TRIGGER IF NOT EXISTS deleted_shipment_archive_no_update
+      BEFORE UPDATE ON deleted_shipment_archive
+      BEGIN SELECT RAISE(ABORT,'Deleted shipment archive is append-only'); END""")
+    c.execute("""CREATE TRIGGER IF NOT EXISTS deleted_shipment_archive_no_delete
+      BEFORE DELETE ON deleted_shipment_archive
+      BEGIN SELECT RAISE(ABORT,'Deleted shipment archive is append-only'); END""")
+    c.execute("DROP TRIGGER IF EXISTS shipment_document_events_no_delete")
+    c.execute("""CREATE TRIGGER shipment_document_events_no_delete
+      BEFORE DELETE ON shipment_document_events
+      WHEN NOT EXISTS(SELECT 1 FROM shipment_deletion_guard WHERE shipment_id=OLD.shipment_id)
+      BEGIN SELECT RAISE(ABORT,'Shipment document events are append-only'); END""")
+
+
 MIGRATIONS = (
     (1, "adopt_python_sqlite_baseline", _baseline_schema),
     (2, "persistent_bootstrap_demo_state", _persistent_demo_state),
@@ -4220,6 +4243,7 @@ MIGRATIONS = (
     (27, "pos_dispatch_tracking", _pos_dispatch_tracking_v27),
     (28, "repair_jazan_branch_manager_login", _jazan_branch_manager_login_v22),
     (29, "shipment_document_language", _shipment_document_language_v29),
+    (30, "guarded_shipment_deletion_archive", _guarded_shipment_deletion_v30),
 )
 
 
@@ -5612,6 +5636,8 @@ class Handler(BaseHTTPRequestHandler):
                 data=json.loads(raw.decode() or '{}')
             except (ValueError,UnicodeDecodeError):
                 return self.send_json({'error':'Invalid delete request.'},400)
+            if not isinstance(data,dict):
+                return self.send_json({'error':'Invalid delete request.'},400)
             password=str(data.get('password') or '')
             if not password or not verify_password(password,user.get('password_hash')):
                 return self.send_json({'error':'Super Admin password is incorrect.','code':'password_verification_failed'},403)
@@ -5623,11 +5649,42 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json({'error':'Shipment not found.'},404)
                 before=dict(shipment)
                 shipment_id=shipment['id']
+                # Do not erase completed delivery evidence or financial/linked operational records.
+                status=str(shipment['status'] or '').strip().lower()
+                payment=str(shipment['payment_status'] or '').strip().lower()
+                protected=(
+                    status in ('تم الاستلام','تم التسليم','delivered','completed')
+                    or payment in ('مدفوع','تم التحصيل عند التسليم','paid','collected','partially_paid')
+                    or any(c.execute(sql,(shipment_id,)).fetchone() for sql in (
+                        "SELECT 1 FROM pod_records WHERE shipment_id=?",
+                        "SELECT 1 FROM invoices WHERE shipment_id=?",
+                        "SELECT 1 FROM route_shipments WHERE shipment_id=?",
+                        "SELECT 1 FROM pickup_requests WHERE shipment_id=?",
+                    ))
+                )
+                if protected:
+                    return self.send_json({
+                        'error':'Paid, delivered or linked operational/accounting shipments cannot be deleted.',
+                        'code':'shipment_delete_protected'
+                    },409)
+                # Archive original shipment and full document/event records inside the same
+                # transaction. The guard exists only until deletion succeeds; rollback
+                # restores all records if any constraint rejects the operation.
+                snapshot={'shipment':before}
+                for table in ('shipment_events','waybills','parcel_stickers','shipment_document_events'):
+                    snapshot[table]=[dict(row) for row in c.execute(
+                        f'SELECT * FROM {table} WHERE shipment_id=? ORDER BY id',(shipment_id,)
+                    )]
+                c.execute("""INSERT INTO deleted_shipment_archive(shipment_id,awb,deleted_by,snapshot_json)
+                    VALUES(?,?,?,?)""",(shipment_id,awb,user['id'],json.dumps(snapshot,ensure_ascii=False)))
+                c.execute('INSERT INTO shipment_deletion_guard(shipment_id) VALUES(?)',(shipment_id,))
+                c.execute('DELETE FROM shipment_document_events WHERE shipment_id=?',(shipment_id,))
                 write_audit(
                     c,ctx,'shipment.deleted','shipment',shipment_id,before=before,
                     metadata={'awb':awb,'verified_by_password':True},request=self
                 )
                 c.execute('DELETE FROM shipments WHERE id=?',(shipment_id,))
+                c.execute('DELETE FROM shipment_deletion_guard WHERE shipment_id=?',(shipment_id,))
                 c.commit()
                 return self.send_json({
                     'ok':True,

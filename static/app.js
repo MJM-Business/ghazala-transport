@@ -822,7 +822,7 @@ function shipmentCard(s){
     ?({ar:'تم التحصيل',en:'Collected',ur:'وصول شدہ',hi:'वसूल',bn:'সংগৃহীত'}[currentLang]||'Collected')
     :({ar:'تحصيل',en:'Collect',ur:'وصول کریں',hi:'वसूल करें',bn:'সংগ্রহ করুন'}[currentLang]||'Collect');
   const paymentSummary=s.cod?`${codLabel} ${money(s.cod)}`:phrase(s.payment_status||'غير مدفوع');
-  return `<article class="card shipment"><div class="shipment-top"><span class="awb">${esc(s.awb)}</span>${badge(s.status)}<span class="push ship-name">${esc(shipmentSenderTitle(s))}</span></div>${contactLine?`<div class="ship-phone">${contactLine}</div>`:''}<div class="ship-route"><span>◉ ${esc(ghazalaCityDisplay(s.origin,currentLang))}</span><span class="route-arrow">←</span><span>${esc(ghazalaCityDisplay(s.destination,currentLang))} ◉</span><span class="push">${paymentSummary}</span></div>${metadata.length?`<div class="record-meta">${metadata.join('')}</div>`:''}<div class="ship-bottom"><span class="kpi-note">${esc(shipmentOperationalLabel(s.stage))}</span><button class="btn light small" data-track="${esc(s.awb)}">تفاصيل التتبع</button>${hasPermission('shipments.assign')?`<button class="btn light small" data-reassign="${esc(s.awb)}">السائق / ETA</button>`:''}${hasPermission('shipments.status')?`<button class="btn primary small" data-status="${esc(s.awb)}">تحديث الحالة</button>`:''}</div></article>`
+  return `<article class="card shipment"><div class="shipment-top"><span class="awb">${esc(s.awb)}</span>${badge(s.status)}<span class="push ship-name">${esc(shipmentSenderTitle(s))}</span></div>${contactLine?`<div class="ship-phone">${contactLine}</div>`:''}<div class="ship-route"><span>◉ ${esc(ghazalaCityDisplay(s.origin,currentLang))}</span><span class="route-arrow">←</span><span>${esc(ghazalaCityDisplay(s.destination,currentLang))} ◉</span><span class="push">${paymentSummary}</span></div>${metadata.length?`<div class="record-meta">${metadata.join('')}</div>`:''}<div class="ship-bottom"><span class="kpi-note">${esc(shipmentOperationalLabel(s.stage))}</span><button class="btn light small" data-track="${esc(s.awb)}">تفاصيل التتبع</button>${hasPermission('shipments.assign')?`<button class="btn light small" data-reassign="${esc(s.awb)}">السائق / ETA</button>`:''}${hasPermission('shipments.status')?`<button class="btn primary small" data-status="${esc(s.awb)}">تحديث الحالة</button>`:''}${shipmentDeleteButton(s)}</div></article>`
 }
 function filtered(){return shipments.filter(s=>(filter==='الكل'||s.status===filter)&&(!query||[s.awb,s.sender_name,s.sender_phone,s.recipient,s.phone,s.origin,s.destination].some(x=>String(x).includes(query))))}
 function home(){return `${head('KSA · مركز العمليات','مركز العمليات اللوجستية','إدارة الشحنات بين المدن والفروع',`<button class="btn primary" data-action="create">＋ إنشاء شحنة</button>`)}<div class="grid kpis">${kpi('الشحنات النشطة','1,420','زيادة 12% عن الشهر الماضي','▤')}${kpi('جاهزة للتسليم','215','مع 26 مندوباً','✓','positive')}${kpi('شحنات المسار','384','شبكة الفروع','⇄')}${kpi('تنبيهات لوجستية','04','تحتاج إلى متابعة فورية','⚠','negative')}</div><div class="grid dashboard-grid"><section><div class="dark-card"><div class="eyebrow" style="color:#e7c3a5">KSA · REGIONAL</div><h2>أهلاً بك في غزالا ترانسبورت</h2><p>مركز التشغيل الوطني للفروع والمسارات</p><div class="dark-kpis"><div><b>99.2%</b><span>الالتزام بالمواعيد</span></div><div><b>48</b><span>شحنة هذا اليوم</span></div><div><b>2</b><span>اتجاهاً على المسار</span></div></div></div><div class="section-title"><h2>الشحنات الأخيرة</h2><button class="link" data-page="shipments">عرض الكل ←</button></div><div class="shipment-list">${shipments.slice(0,4).map(shipmentCard).join('')}</div></section><aside><div class="card"><div class="section-title" style="margin-top:0"><h2>حالة العمليات</h2><span class="badge green">نشط</span></div><div class="summary-row"><span>قيد التوصيل</span><b>1,036</b></div><div class="summary-row"><span>في مراكز الفرز</span><b>246</b></div><div class="summary-row"><span>تأخير يحتاج متابعة</span><b class="negative">04</b></div><div class="summary-row"><span>تم التسليم اليوم</span><b class="positive">215</b></div><div style="margin:17px 0 6px;display:flex;justify-content:space-between;font-size:12px"><span>أداء التوصيل اليومي</span><b>94.6%</b></div><div class="progress"><span style="width:94.6%"></span></div></div><div class="card" style="margin-top:13px"><div class="section-title" style="margin-top:0"><h2>إجراءات سريعة</h2></div><div class="grid" style="grid-template-columns:1fr 1fr"><button class="btn light" data-action="create">＋ شحنة جديدة</button><button class="btn light" data-page="tracking">⌕ تتبع شحنة</button><button class="btn light" data-page="dispatch">⇄ إدارة الفروع</button><button class="btn light" data-page="analytics">▥ التقارير</button></div></div><div class="promo" style="margin-top:13px"><h3>شحنك يصل بثقة</h3><p>شبكة تشغيلية قابلة للتوسع في جميع الفروع.</p></div></aside></div>`}
@@ -921,15 +921,63 @@ function shipmentDetailsModal(awb){
     </div>
     <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:18px;flex-wrap:wrap">
       ${!paid&&hasPermission('shipments.payment')?`<button class="btn accent" type="button" data-mark-paid="${esc(s.awb)}">✓ ${ar?'تسجيل كمدفوع':'Mark as Paid'}</button>`:''}
+      ${shipmentDeleteButton(s)}
       <button class="btn light" type="button" data-close>${ar?'إغلاق':'Close'}</button>
     </div>
   </section></div>`;
   wireModal();
+  const remove=root.querySelector('[data-delete-shipment]');
+  if(remove)remove.onclick=()=>deleteShipmentModal(remove.dataset.deleteShipment);
   const mark=root.querySelector('[data-mark-paid]');
   if(mark)mark.onclick=()=>markShipmentPaid(mark.dataset.markPaid);
 }
 
 function shipmentSenderTitle(s){return String(s.sender_name||'').trim()||'—';}
+function canDeleteShipment(){return !!user&&accessRole()==='system_admin'&&user.global_scope===true;}
+function shipmentDeleteText(){
+  const labels={
+    ar:['حذف الشحنة','حذف الشحنة نهائياً؟','ستُزال الشحنة من السجلات والتقارير. لا يمكن التراجع عن هذا الإجراء. الشحنات المدفوعة أو المسلّمة أو المرتبطة بسجلات محمية لا يمكن حذفها.','كلمة مرور المدير العام','إلغاء','تم حذف الشحنة','تعذر حذف الشحنة'],
+    en:['Delete Shipment','Permanently delete shipment?','This removes the shipment from active records and reports and cannot be undone. Paid, delivered or otherwise protected shipments cannot be deleted.','Super Admin password','Cancel','Shipment deleted','Unable to delete shipment'],
+    ur:['شپمنٹ حذف کریں','شپمنٹ مستقل حذف کریں؟','یہ شپمنٹ فعال ریکارڈ اور رپورٹس سے ہٹ جائے گی۔ یہ عمل واپس نہیں ہو سکتا۔ ادا شدہ، ڈیلیور شدہ یا محفوظ شپمنٹس حذف نہیں ہو سکتیں۔','سپر ایڈمن پاس ورڈ','منسوخ کریں','شپمنٹ حذف ہو گئی','شپمنٹ حذف نہیں ہو سکی'],
+    hi:['शिपमेंट हटाएँ','शिपमेंट स्थायी रूप से हटाएँ?','यह शिपमेंट सक्रिय रिकॉर्ड और रिपोर्ट से हट जाएगा। इसे वापस नहीं किया जा सकता। भुगतान किए गए, डिलीवर किए गए या सुरक्षित शिपमेंट नहीं हटाए जा सकते।','सुपर एडमिन पासवर्ड','रद्द करें','शिपमेंट हटाया गया','शिपमेंट नहीं हट सका'],
+    bn:['শিপমেন্ট মুছুন','শিপমেন্ট স্থায়ীভাবে মুছবেন?','শিপমেন্টটি সক্রিয় রেকর্ড ও রিপোর্ট থেকে সরানো হবে। এটি ফেরানো যাবে না। পরিশোধিত, বিতরণ করা বা সুরক্ষিত শিপমেন্ট মোছা যাবে না।','সুপার অ্যাডমিন পাসওয়ার্ড','বাতিল','শিপমেন্ট মুছে ফেলা হয়েছে','শিপমেন্ট মোছা যায়নি']
+  };
+  return labels[currentLang]||labels.en;
+}
+function shipmentDeleteButton(s){
+  return canDeleteShipment()?`<button class="btn danger small" type="button" data-delete-shipment="${esc(s.awb)}">${esc(shipmentDeleteText()[0])}</button>`:'';
+}
+function deleteShipmentModal(awb){
+  if(!canDeleteShipment())return;
+  const s=shipments.find(item=>item.awb===awb);
+  if(!s)return;
+  const [label,title,warning,passwordLabel,cancel,success,failure]=shipmentDeleteText();
+  const root=document.querySelector('#modalRoot');
+  root.innerHTML=`<div class="modal-backdrop" data-close><section class="modal" style="max-width:500px">
+    <div class="modal-head"><h2>${esc(title)}</h2><button type="button" class="icon-btn" data-close>×</button></div>
+    <p><b>${esc(s.awb)}</b> · ${esc(shipmentSenderTitle(s))}</p><p>${esc(warning)}</p>
+    <form id="deleteShipmentForm"><label class="field"><span>${esc(passwordLabel)}</span><input name="password" type="password" autocomplete="current-password" required></label>
+      <p role="alert" id="deleteShipmentError" class="negative"></p>
+      <div style="display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap"><button class="btn light" type="button" data-close>${esc(cancel)}</button><button class="btn danger" type="submit">${esc(label)}</button></div>
+    </form></section></div>`;
+  wireModal();
+  const form=root.querySelector('#deleteShipmentForm'), submit=form.querySelector('[type=submit]'), error=root.querySelector('#deleteShipmentError'), input=form.elements.password;
+  let pending=false;
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    if(pending||!canDeleteShipment()||!input.value)return;
+    pending=true;submit.disabled=true;error.textContent='';
+    const password=input.value;input.value='';
+    try{
+      await api('/api/shipments/'+encodeURIComponent(awb),{method:'DELETE',body:JSON.stringify({password})});
+    }catch(err){
+      error.textContent=failure+': '+err.message;pending=false;submit.disabled=false;return;
+    }
+    if(root.querySelector('#deleteShipmentForm')===form)closeModal();
+    await load();
+    toast(success);
+  };
+}
 function simpleShipmentCard(s){
   const delivered=isDeliveredRecord(s);
   const payment=s.cod?`${phrase('التحصيل عند الاستلام COD')}: ${money(s.cod)}`:phrase(s.payment_status||'غير مدفوع');
@@ -953,6 +1001,7 @@ function simpleShipmentCard(s){
     </div>
     <div class="simple-shipment-actions">
       <button class="btn light small" data-shipment-details="${esc(s.awb)}">${currentLang==='ar'?'عرض تفاصيل الشحنة':'View Shipment Details'}</button>
+      ${shipmentDeleteButton(s)}
       ${canReceiveAtCurrentBranch(s)?`<button class="btn accent small" data-receive-branch="${esc(s.awb)}">${currentLang==='ar'?'تم استلام الشحنة':'Shipment Received'}</button>`:''}
       ${canUpdateAtCurrentBranch(s)?`<button class="btn primary small" data-status="${esc(s.awb)}">${phrase('تحديث الحالة')}</button>`:''}
     </div>
@@ -3853,7 +3902,7 @@ async function customerLogout(){
 }
 
 
-function bindShipmentButtons(){document.querySelectorAll('[data-track]').forEach(b=>b.onclick=()=>{tracking=b.dataset.track;go('tracking')});document.querySelectorAll('[data-status]').forEach(b=>b.onclick=()=>statusModal(b.dataset.status));document.querySelectorAll('[data-shipment-details]').forEach(b=>b.onclick=()=>shipmentDetailsModal(b.dataset.shipmentDetails));document.querySelectorAll('[data-receive-branch]').forEach(b=>b.onclick=()=>receiveShipmentAtBranch(b.dataset.receiveBranch));window.bindOps?.()}
+function bindShipmentButtons(){document.querySelectorAll('[data-track]').forEach(b=>b.onclick=()=>{tracking=b.dataset.track;go('tracking')});document.querySelectorAll('[data-status]').forEach(b=>b.onclick=()=>statusModal(b.dataset.status));document.querySelectorAll('[data-shipment-details]').forEach(b=>b.onclick=()=>shipmentDetailsModal(b.dataset.shipmentDetails));document.querySelectorAll('[data-receive-branch]').forEach(b=>b.onclick=()=>receiveShipmentAtBranch(b.dataset.receiveBranch));document.querySelectorAll('[data-delete-shipment]').forEach(b=>b.onclick=()=>deleteShipmentModal(b.dataset.deleteShipment));window.bindOps?.()}
 function go(id){if(!canPage(id))return toast(phrase('ليست لديك صلاحية لهذا الإجراء'));page=id;if(user&&accessRole()!=='customer')rememberStaffPage(id);sidebarOpen=false;document.querySelector('#sidebar').classList.remove('open');render();window.scrollTo(0,0)}
 function toast(text){const root=document.querySelector('#toastRoot');const shown=customerMode?customerTranslate(text):phrase(text);root.innerHTML=`<div class="toast">${esc(shown)}</div>`;setTimeout(()=>root.innerHTML='',2800)}
 function action(type){if(!canAction(type))return toast(phrase('ليست لديك صلاحية لهذا الإجراء'));const titles={route:'جدولة رحلة نقل',client:'إضافة عميل جديد',contract:'إنشاء عقد جديد',campaign:'إنشاء حملة ترويجية',quote:'عرض سعر',contact:'التواصل مع المندوب',export:'تصدير التقرير'};if(type==='create')return createModal();if(type==='driver')return driverModal();if(type==='staff')return userModal();if(type==='reset-demo')return resetDemo();if(type==='route'||type==='quote'||type==='campaign'||type==='client'||type==='contract'||type==='contact'||type==='export')return toast(type==='export'?phrase('تم تجهيز التقرير للتنزيل التجريبي'):`${phrase(titles[type])} — ${phrase('هذه الخاصية جاهزة للربط بالخدمة المناسبة')}`)}
