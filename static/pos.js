@@ -2,7 +2,7 @@
 const $=s=>document.querySelector(s);
 const app=$('#app'),toastEl=$('#toast');
 let me=null,shipments=[],branches=[],posView='create';
-let posRecordsSyncTimer=null;
+let posRecordsSyncTimer=null,posVerificationTimer=null,posVerificationRevision=0;
 let lang=localStorage.getItem('ghz-pos-lang')==='ar'?'ar':'en';
 const deviceId=localStorage.getItem('ghz-pos-device-id')||('POS-'+Math.random().toString(36).slice(2,8).toUpperCase());
 window.onerror=function(message,source,line){
@@ -61,7 +61,7 @@ const TXT={
   denied:'This account cannot use the POS portal.',logout:'Logout',create:'Create Shipment',
   sub:'Fill details and print receipt',newShipment:'Create New Shipment',senderName:'Sender Name',
   senderMobile:'Sender Mobile',senderId:'Sender ID / Iqama (Optional)',recipientId:'Recipient ID / Iqama (Optional)',
-  pickup:'Pickup Address',recipientName:'Recipient Name',recipientMobile:'Recipient Mobile',parcelDescription:'Parcel Description',editShipment:'Edit Shipment',saveShipment:'Save Changes',cancelEdit:'Cancel',editSaved:'Shipment updated successfully',
+  pickup:'Pickup Address',recipientName:'Recipient Name',recipientMobile:'Recipient Mobile',parcelDescription:'Parcel Description',
   fromCity:'From City',toCity:'To City',destinationBranch:'Destination Branch',
   chooseBranch:'Choose Destination Branch',shipmentValue:'Shipment Price',cod:'Cash on Delivery',
   senderPays:'Sender Pays',collection:'Collection Amount',pieces:'Pieces',createPrint:'Create Shipment & Print',dashboard:'Dashboard',totalShipments:'Total Shipments',todayShipments:'Today Shipments',todayIncome:'Today Income',selectedDate:'Selected Date',dateShipments:'Date Shipments',dateIncome:'Date Income',shipmentList:'Shipment List',noDateShipments:'No shipments for this date',
@@ -74,7 +74,7 @@ const TXT={
   denied:'هذا الحساب غير مخول لاستخدام بوابة نقاط البيع.',logout:'تسجيل الخروج',create:'إنشاء شحنة',
   sub:'أدخل البيانات واطبع الإيصال',newShipment:'إنشاء شحنة جديدة',senderName:'اسم المرسل',
   senderMobile:'جوال المرسل',senderId:'هوية / إقامة المرسل (اختياري)',recipientId:'هوية / إقامة المستلم (اختياري)',
-  pickup:'عنوان الاستلام',recipientName:'اسم المستلم',recipientMobile:'جوال المستلم',parcelDescription:'وصف محتويات الطرد',editShipment:'تعديل الشحنة',saveShipment:'حفظ التعديلات',cancelEdit:'إلغاء',editSaved:'تم تحديث الشحنة بنجاح',
+  pickup:'عنوان الاستلام',recipientName:'اسم المستلم',recipientMobile:'جوال المستلم',parcelDescription:'وصف محتويات الطرد',
   fromCity:'من مدينة',toCity:'إلى مدينة',destinationBranch:'فرع الوجهة',
   chooseBranch:'اختر فرع الوجهة',shipmentValue:'سعر الشحنة',cod:'الدفع عند الاستلام',
   senderPays:'يدفع المرسل',collection:'مبلغ التحصيل',pieces:'عدد القطع',createPrint:'إنشاء الشحنة والطباعة',dashboard:'لوحة المعلومات',totalShipments:'إجمالي الشحنات',todayShipments:'شحنات اليوم',todayIncome:'دخل اليوم',selectedDate:'التاريخ المحدد',dateShipments:'شحنات التاريخ',dateIncome:'دخل التاريخ',shipmentList:'قائمة الشحنات',noDateShipments:'لا توجد شحنات في هذا التاريخ',
@@ -83,6 +83,16 @@ const TXT={
   sentPrinter:'تم الإرسال إلى طابعة الجهاز',qrError:'تعذر إنشاء',language:'اللغة',settings:'الإعدادات',records:'السجلات',profile:'الملف والحساب',name:'الاسم',account:'الحساب',branch:'الفرع المرتبط',save:'حفظ التغييرات',currentPassword:'كلمة المرور الحالية',newPassword:'كلمة المرور الجديدة',passwordHint:'اترك حقول كلمة المرور فارغة إذا لم ترغب في تغييرها.',recordsTitle:'سجلات الشحنات',noRecords:'لا توجد شحنات POS حتى الآن.',search:'بحث برقم الشحنة / المرسل',backCreate:'إنشاء شحنة',saved:'تم حفظ الإعدادات',dispatch:'ترحيل الشحنة',dispatching:'جارٍ الترحيل...',dispatched:'تم الترحيل',dispatchConfirm:'هل تريد ترحيل هذه الشحنة إلى فرع الوجهة؟',dispatchDone:'تم ترحيل الشحنة بنجاح',dispatchAll:'ترحيل جميع الشحنات',dispatchAllConfirm:'هل تريد ترحيل جميع شحنات اليوم المعلقة؟',dispatchAllDone:'تم ترحيل جميع الشحنات المؤهلة',dispatchAllNone:'لا توجد شحنات معلقة لليوم',delivered:'تم التسليم',incoming:'الشحنات الواردة',receive:'تم استلام الشحنة',receiving:'جارٍ الاستلام...',receiveConfirm:'هل تريد تأكيد استلام هذه الشحنة في فرع الوجهة؟',receiveDone:'تم استلام الشحنة بنجاح',noIncoming:'لا توجد شحنات واردة جاهزة للاستلام.'
  }
 };
+Object.assign(TXT.en,{verification:'Shipment Verification',pending:'Waiting for admin verification',requested:'Admin verification request',confirmed:'POS confirmed — waiting for approval',issue:'Correction requested',approved:'Admin approved',legacy:'Previously dispatched',verifyReply:'Reply to Admin',confirmDetails:'Confirm shipment details',reportIssue:'Report correction needed',replyNote:'Your reply (optional for confirmation)',replyRequired:'Describe the correction needed.',adminMessage:'Admin message',yourReply:'Your reply',sendReply:'Send reply',returnRecords:'Back to records',waitingApproval:'Waiting for approval',dispatchAllConfirm:'Dispatch all approved pending shipments for today?',dispatchAllNone:'No approved pending shipments for today'});
+Object.assign(TXT.ar,{verification:'التحقق من الشحنة',pending:'بانتظار تحقق المدير',requested:'طلب تحقق من المدير',confirmed:'تم التأكيد — بانتظار الاعتماد',issue:'مطلوب تصحيح',approved:'اعتمدها المدير',legacy:'تم ترحيلها سابقاً',verifyReply:'الرد على المدير',confirmDetails:'تأكيد بيانات الشحنة',reportIssue:'الإبلاغ عن تصحيح مطلوب',replyNote:'ردك (اختياري عند التأكيد)',replyRequired:'صف التصحيح المطلوب.',adminMessage:'رسالة المدير',yourReply:'ردك',sendReply:'إرسال الرد',returnRecords:'العودة للسجلات',waitingApproval:'بانتظار الاعتماد',dispatchAllConfirm:'ترحيل جميع شحنات اليوم المعتمدة المعلقة؟',dispatchAllNone:'لا توجد شحنات معتمدة معلقة اليوم'});
+function posVerified(s){return ['approved','legacy'].includes(s.verification_state)}
+function posVerificationMarkup(s){
+ if(!s.verification_state)return '';
+ return '<div class="pos-verification"><b>'+esc(t('verification'))+' · '+esc(t(s.verification_state))+'</b>'+
+ (s.verification_request?'<p>'+esc(t('adminMessage'))+': '+esc(s.verification_request)+'</p>':'')+
+ (s.verification_reply?'<p>'+esc(t('yourReply'))+': '+esc(s.verification_reply)+'</p>':'')+
+ (s.verification_state==='requested'?'<button class="btn orange" type="button" data-verify-reply="'+esc(s.awb)+'">'+esc(t('verifyReply'))+'</button>':'')+'</div>';
+}
 const t=k=>(TXT[lang]&&TXT[lang][k])||TXT.en[k]||k;
 function applyLanguage(){
  document.documentElement.lang=lang;
@@ -132,17 +142,33 @@ function localBranchName(branch){
 function cityOptions(selected=''){const cities=Array.from(new Set(branches.filter(b=>b.is_active!==0).map(b=>b.city).filter(Boolean)));return cities.map(c=>'<option value="'+esc(c)+'" '+(c===selected?'selected':'')+'>'+esc(localCity(c))+'</option>').join('')}
 function branchOptions(city,selected=''){return '<option value="">'+esc(t('chooseBranch'))+'</option>'+branches.filter(b=>b.city===city&&b.is_active!==0).map(b=>'<option value="'+esc(b.code)+'" '+(b.code===selected?'selected':'')+'>'+esc(localBranchName(b))+'</option>').join('')}
 function loginView(){
+ ++posVerificationRevision;
+ if(posVerificationTimer){clearTimeout(posVerificationTimer);posVerificationTimer=null;}
  applyLanguage();
  app.innerHTML='<section class="screen login"><div class="login-card"><div class="login-language">'+languageSelect('loginLanguage')+'</div><div class="login-brand-mark"><img class="logo" src="/ghazala-logo.png?v=2" alt="Ghazala Transport"></div><h1>Ghazala POS</h1><p>'+esc(t('dedicated'))+' · '+esc(deviceId)+'</p><form id="loginForm"><label class="field"><span>'+esc(t('username'))+'</span><input name="username" autocomplete="username" required></label><label class="field"><span>'+esc(t('password'))+'</span><input name="password" type="password" autocomplete="current-password" required></label><button class="btn primary">'+esc(t('login'))+'</button><div id="loginStatus" class="status"></div></form></div></section>';
  bindLanguage('loginLanguage');
  $('#loginForm').onsubmit=async e=>{e.preventDefault();const f=e.currentTarget,s=$('#loginStatus');s.textContent='';const b=f.querySelector('button');b.disabled=true;try{const r=await api('/api/login',{method:'POST',body:JSON.stringify({username:f.username.value,password:f.password.value})});if(!canUsePos(r.user))throw new Error(t('denied'));me=r.user;await refresh();render()}catch(err){s.textContent=err.message}finally{b.disabled=false}};
 }
 async function refresh(){const [auth,br]=await Promise.all([api('/api/me'),api('/api/public/branch-directory')]);me=auth.user;branches=Array.isArray(br)?br:(br.branches||[]);if(me&&canUsePos(me)){try{shipments=await api('/api/shipments')}catch(_){shipments=[]}}}
+function refreshVerificationBadge(){
+ if(posVerificationTimer){clearTimeout(posVerificationTimer);posVerificationTimer=null;}
+ const actor=me&&me.id,revision=++posVerificationRevision;
+ const update=async()=>{
+   if(!me||me.id!==actor||revision!==posVerificationRevision)return;
+   try{
+     const r=await api('/api/pos/verification-summary');
+     const badge=$('#posVerificationBadge');
+     if(me&&me.id===actor&&revision===posVerificationRevision&&badge){badge.hidden=!r.pending;badge.textContent=r.pending?String(r.pending):'';}
+   }catch(_){}
+   if(me&&me.id===actor&&revision===posVerificationRevision)posVerificationTimer=setTimeout(update,8000);
+ };
+ update();
+}
 function shell(){
  if(posRecordsSyncTimer){clearTimeout(posRecordsSyncTimer);posRecordsSyncTimer=null;}
  applyLanguage();
- app.innerHTML='<header class="top"><div class="top-brand-mark"><img src="/ghazala-logo.png?v=2" alt="Ghazala Transport"></div><div class="identity"><b>Ghazala POS</b><small>'+esc(userBranch(me))+' · '+esc(deviceId)+'</small></div><div class="top-controls">'+languageSelect()+'<button id="logout" class="btn light logout">'+esc(t('logout'))+'</button></div></header><div class="pos-nav"><button class="nav-btn '+(posView==='dashboard'?'active':'')+'" data-pos-view="dashboard">'+esc(t('dashboard'))+'</button><button class="nav-btn '+(posView==='create'?'active':'')+'" data-pos-view="create">'+esc(t('backCreate'))+'</button><button class="nav-btn '+(posView==='records'?'active':'')+'" data-pos-view="records">'+esc(t('records'))+'</button><button class="nav-btn '+(posView==='settings'?'active':'')+'" data-pos-view="settings">'+esc(t('settings'))+'</button></div><div class="content"><section id="panel" class="panel"></section></div>';
- bindLanguage();
+ app.innerHTML='<header class="top"><div class="top-brand-mark"><img src="/ghazala-logo.png?v=2" alt="Ghazala Transport"></div><div class="identity"><b>Ghazala POS</b><small>'+esc(userBranch(me))+' · '+esc(deviceId)+'</small></div><div class="top-controls">'+languageSelect()+'<button id="logout" class="btn light logout">'+esc(t('logout'))+'</button></div></header><div class="pos-nav"><button class="nav-btn '+(posView==='dashboard'?'active':'')+'" data-pos-view="dashboard">'+esc(t('dashboard'))+'</button><button class="nav-btn '+(posView==='create'?'active':'')+'" data-pos-view="create">'+esc(t('backCreate'))+'</button><button class="nav-btn '+(posView==='records'?'active':'')+'" data-pos-view="records">'+esc(t('records'))+' <span id="posVerificationBadge" class="pos-verification-badge" hidden></span></button><button class="nav-btn '+(posView==='settings'?'active':'')+'" data-pos-view="settings">'+esc(t('settings'))+'</button></div><div class="content"><section id="panel" class="panel"></section></div>';
+ bindLanguage();refreshVerificationBadge();
  $('#logout').onclick=async()=>{try{await api('/api/logout',{method:'POST',body:'{}'})}catch(_){}me=null;shipments=[];loginView()};
  document.querySelectorAll('[data-pos-view]').forEach(b=>b.onclick=()=>{posView=b.dataset.posView;render()});
  if(posView==='dashboard')dashboardPanel();
@@ -318,13 +344,13 @@ async function recordsPanel(){
        const dispatched=isDispatchedStatus(s);
        const stateButton=delivered
          ?'<button class="btn delivered-btn" disabled>'+esc(t('delivered'))+'</button>'
-         :(dispatched?'<button class="btn dispatched-btn" disabled>'+esc(t('dispatched'))+'</button>':'<button class="btn orange" data-dispatch="'+esc(s.awb)+'">'+esc(t('dispatch'))+'</button>');
-       const editButton=delivered?'':'<button class="btn light" data-edit-shipment="'+esc(s.awb)+'">'+esc(t('editShipment'))+'</button>';
-       return '<article class="shipment"><div class="shipment-head"><div><div class="awb">'+esc(s.awb)+'</div><b>'+esc(s.sender_name||'—')+'</b></div><span class="badge '+(delivered?'delivered-badge':'')+'">'+esc(s.status||'')+'</span></div><p>'+esc(localCity(s.origin||''))+' → '+esc(localCity(s.destination||''))+' · '+esc(s.sender_phone||'—')+'</p><div class="record-meta"><span>'+esc(s.pos_created_at||s.created_at||'')+'</span><span>Prints: '+esc(s.print_count||0)+'</span><span>'+esc(s.payment_status||'')+'</span></div><div class="mini-actions"><button class="btn light" data-record-print="'+esc(s.awb)+'">'+esc(t('printAgain'))+'</button>'+editButton+stateButton+'</div>'+details(s)+'</article>';
+         :(dispatched?'<button class="btn dispatched-btn" disabled>'+esc(t('dispatched'))+'</button>':(posVerified(s)?'<button class="btn orange" data-dispatch="'+esc(s.awb)+'">'+esc(t('dispatch'))+'</button>':'<button class="btn light" disabled>'+esc(t('waitingApproval'))+'</button>'));
+       
+       return '<article class="shipment"><div class="shipment-head"><div><div class="awb">'+esc(s.awb)+'</div><b>'+esc(s.sender_name||'—')+'</b></div><span class="badge '+(delivered?'delivered-badge':'')+'">'+esc(s.status||'')+'</span></div><p>'+esc(localCity(s.origin||''))+' → '+esc(localCity(s.destination||''))+' · '+esc(s.sender_phone||'—')+'</p><div class="record-meta"><span>'+esc(s.pos_created_at||s.created_at||'')+'</span><span>Prints: '+esc(s.print_count||0)+'</span><span>'+esc(s.payment_status||'')+'</span></div><div class="mini-actions"><button class="btn light" data-record-print="'+esc(s.awb)+'">'+esc(t('printAgain'))+'</button>'+stateButton+'</div>'+posVerificationMarkup(s)+details(s)+'</article>';
      }).join(''):'<div class="empty">'+esc(t('noRecords'))+'</div>';
      bindDetails(list);
      document.querySelectorAll('[data-record-print]').forEach(b=>b.onclick=()=>printWaybill(b.dataset.recordPrint));
-     document.querySelectorAll('[data-edit-shipment]').forEach(b=>b.onclick=()=>editShipment(b.dataset.editShipment,rows));
+     document.querySelectorAll('[data-verify-reply]').forEach(b=>b.onclick=()=>replyVerification(rows.find(s=>s.awb===b.dataset.verifyReply)));
      document.querySelectorAll('[data-dispatch]').forEach(b=>b.onclick=()=>dispatchShipment(b.dataset.dispatch,b));
    };
 
@@ -335,7 +361,7 @@ async function recordsPanel(){
    const dispatchAllBtn=$('#dispatchAllBtn');
    if(dispatchAllBtn)dispatchAllBtn.onclick=async()=>{
      const today=todayKey();
-     const pending=rows.filter(s=>recordDateKey(s)===today&&!isDispatchedStatus(s));
+     const pending=rows.filter(s=>recordDateKey(s)===today&&!isDispatchedStatus(s)&&posVerified(s));
      if(!pending.length){toast(t('dispatchAllNone'));return}
      if(!confirm(t('dispatchAllConfirm')))return;
      dispatchAllBtn.disabled=true;dispatchAllBtn.textContent=t('dispatching');
@@ -375,46 +401,27 @@ async function recordsPanel(){
  }catch(err){panel.innerHTML='<div class="empty">'+esc(err.message)+'</div>'}
 }
 
-function editShipment(awb,rows){
- const s=(rows||[]).find(x=>String(x.awb||'')===String(awb||''));
- const panel=$('#panel');if(!s||!panel)return;
- panel.innerHTML='<div class="section-title">'+esc(t('editShipment'))+' · '+esc(s.awb)+'</div>'+
- '<form id="editShipmentForm">'+
- '<div class="split"><label class="field"><span>'+esc(t('senderName'))+'</span><input name="sender_name" value="'+esc(s.sender_name||'')+'" required></label>'+
- '<label class="field"><span>'+esc(t('senderMobile'))+'</span><input name="sender_phone" type="tel" value="'+esc(s.sender_phone||'')+'" required></label></div>'+
- 
- '<div class="split"><label class="field"><span>'+esc(t('recipientName'))+'</span><input name="recipient" value="'+esc(s.recipient||'')+'" required></label>'+
- '<label class="field"><span>'+esc(t('recipientMobile'))+'</span><input name="phone" type="tel" value="'+esc(s.phone||'')+'" required></label></div>'+
- '<label class="field"><span>'+esc(t('parcelDescription'))+'</span><textarea name="package_description" maxlength="2000">'+esc(s.package_description||'')+'</textarea></label>'+
- '<label class="field"><span>'+esc(t('shipmentValue'))+'</span><input name="shipment_price" type="number" min="0" step="0.01" value="'+esc(s.total_fee||0)+'"></label>'+
- '<div class="checks"><label class="check"><input type="radio" name="payment_method" value="cod" '+(s.payment_method==='cod'?'checked':'')+'> '+esc(t('cod'))+'</label>'+
- '<label class="check"><input type="radio" name="payment_method" value="sender" '+(s.payment_method==='sender'?'checked':'')+'> '+esc(t('senderPays'))+'</label></div>'+
- '<label id="editCodWrap" class="field" style="'+(s.payment_method==='cod'?'':'display:none')+'"><span>'+esc(t('collection'))+'</span><input name="cod" type="number" min="0" step="0.01" value="'+esc(s.cod||0)+'"></label>'+
- '<label class="field"><span>'+esc(t('pieces'))+'</span><input name="pieces" type="number" min="1" value="'+esc(s.pieces||1)+'" required></label>'+
- '<div id="editStatus" class="create-status" aria-live="polite"></div>'+
- '<div class="edit-actions"><button type="button" id="saveShipmentEdit" class="btn orange">'+esc(t('saveShipment'))+'</button><button type="button" id="cancelShipmentEdit" class="btn light">'+esc(t('cancelEdit'))+'</button></div>'+
- '</form>';
- const f=$('#editShipmentForm');
- f.querySelectorAll('[name=payment_method]').forEach(x=>x.onchange=()=>{const cod=f.payment_method.value==='cod';$('#editCodWrap').style.display=cod?'grid':'none';if(!cod)f.cod.value='0'});
- $('#cancelShipmentEdit').onclick=()=>recordsPanel();
- $('#saveShipmentEdit').onclick=async()=>{
-   if(!validateShipmentForm(f))return;
-   const b=$('#saveShipmentEdit'),status=$('#editStatus');b.disabled=true;
-   try{
-     const data=formObject(f);
-     ['shipment_price','cod','pieces'].forEach(k=>data[k]=Number(data[k]||0));
-     if(data.payment_method!=='cod')data.cod=0;
-     if(status){status.className='create-status';status.textContent='Saving changes...'}
-     await api('/api/pos/records/'+encodeURIComponent(awb)+'/edit',{method:'POST',body:JSON.stringify(data)});
-     if(status){status.className='create-status ok';status.textContent=t('editSaved')}
-     toast(t('editSaved'));
-     await refresh();
-     setTimeout(()=>recordsPanel(),350);
-   }catch(err){
-     if(status){status.className='create-status error';status.textContent=err.message}
-     toast(err.message);b.disabled=false;
-   }
+function replyVerification(s){
+ if(!s||s.verification_state!=='requested')return;
+ if(posRecordsSyncTimer){clearTimeout(posRecordsSyncTimer);posRecordsSyncTimer=null;}
+ const panel=$('#panel');if(!panel)return;
+ panel.innerHTML='<div class="section-title">'+esc(t('verification'))+' · '+esc(s.awb)+'</div><div class="pos-verification"><b>'+esc(t('adminMessage'))+'</b><p>'+esc(s.verification_request)+'</p></div>'+
+ '<form id="verificationReplyForm"><label class="field"><span>'+esc(t('replyNote'))+'</span><textarea name="message" maxlength="1000" rows="4"></textarea></label>'+
+ '<div class="create-status" id="verificationReplyError" role="alert"></div><div class="mini-actions"><button type="button" class="btn orange" id="confirmVerification">'+esc(t('confirmDetails'))+'</button><button type="button" class="btn light" id="issueVerification">'+esc(t('reportIssue'))+'</button><button type="button" class="btn light" id="cancelVerification">'+esc(t('returnRecords'))+'</button></div></form>';
+ const form=$('#verificationReplyForm'),error=$('#verificationReplyError');
+ let busy=false;
+ $('#cancelVerification').onclick=()=>{if(!busy)recordsPanel()};
+ const submit=async(action)=>{
+   if(busy)return;
+   const message=form.elements.message.value.trim();
+   if(action==='issue'&&!message){error.textContent=t('replyRequired');return}
+   busy=true;const buttons=Array.from(form.querySelectorAll('button'));buttons.forEach(b=>b.disabled=true);
+   try{await api('/api/pos/records/'+encodeURIComponent(s.awb)+'/verification',{method:'POST',body:JSON.stringify({action,message,version:s.verification_version})});toast(t(action==='confirm'?'confirmed':'issue'));await recordsPanel()}
+   catch(err){error.textContent=err.message;buttons.forEach(b=>b.disabled=false)}
+   finally{busy=false}
  };
+ $('#confirmVerification').onclick=()=>submit('confirm');
+ $('#issueVerification').onclick=()=>submit('issue');
 }
 async function dispatchShipment(awb,button){
  if(!confirm(t('dispatchConfirm')))return;

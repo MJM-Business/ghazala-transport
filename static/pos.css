@@ -100,3 +100,7 @@ html[dir="rtl"] .carton-serials{text-align:right}
 
 .delivered-btn{background:#ecfdf5!important;color:#047857!important;border:1px solid #a7f3d0!important;box-shadow:none!important;cursor:default!important}
 .delivered-badge{background:#ecfdf5!important;color:#047857!important;border-color:#a7f3d0!important}
+
+.pos-verification{margin-top:12px;border:1px solid #ced9e6;border-radius:10px;background:#f4f7fa;color:#172b40;padding:12px;overflow-wrap:anywhere}.pos-verification p{white-space:pre-wrap;margin:8px 0}.pos-verification .btn{margin-top:8px;width:100%}
+
+.pos-verification-badge{background:#d44718;color:#fff;font-weight:700;border-radius:20px;padding:2px 7px}.pos-verification-badge[hidden]{display:none}

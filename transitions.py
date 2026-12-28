@@ -42,6 +42,9 @@ def check_transition(con, shipment, next_status, source='status'):
     if next_state is None: raise ValueError('Invalid status')
     if current==next_state: return False
     if current=='delivered': raise ValueError('Completed deliveries cannot be reopened.')
+    if next_state in ('dispatched','in_transit','at_destination','out_for_delivery','delivered'):
+        from shipment_verification import require_approved
+        require_approved(con,shipment['id'])
     if source not in ('route','transfer') and next_state in ('at_destination','out_for_delivery','delivered'):
         pending=con.execute("""SELECT 1 FROM shipment_transfers WHERE shipment_id=?
             AND status IN ('planned','in_transit','awaiting_receipt')""",(shipment['id'],)).fetchone()

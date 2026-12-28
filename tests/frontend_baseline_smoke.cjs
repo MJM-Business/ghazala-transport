@@ -179,6 +179,11 @@ function shipmentSenderTitleTests(){
   assert.match(context.simpleShipmentCard(record),/data-delete-shipment="GHZ-TITLE"/);
   context.hasPermission=permission=>permission==='shipments.edit';
   assert.match(context.simpleShipmentCard(record),/data-change-shipment="GHZ-TITLE"/);
+  const pending={...record,pos_verification_state:'pending',can_verify_pos_shipment:true};
+  assert.match(context.simpleShipmentCard(pending),/Shipment Verification · Pending verification/);
+  assert.match(context.simpleShipmentCard(pending),/data-verify-shipment/);
+  context.user={access_role:'office_employee',username:'pos.jeddah',branches:[{id:1}]};
+  assert.doesNotMatch(context.simpleShipmentCard(pending),/data-change-shipment|data-verify-shipment|data-delete-shipment/);
   const scoped={...record,origin_branch_id:1,destination_branch_id:2};
   for(const id of [1,2]){context.user={access_role:'branch_manager',branches:[{id}]};assert.match(context.simpleShipmentCard(scoped),/data-change-shipment/);}
   context.user={access_role:'branch_manager',branches:[{id:3}]};assert.doesNotMatch(context.simpleShipmentCard(scoped),/data-change-shipment/);
@@ -245,7 +250,7 @@ async function shipmentChangeModalTests(){
   vm.runInContext(section(app,'function shipmentSenderTitle(','function simpleShipmentCard('),context);
   context.changeShipmentModal(record.awb);
   assert.match(root.innerHTML,/Old sender/);
-  assert.match(root.innerHTML,/Change Shipment/);
+  assert.match(root.innerHTML,/Edit Shipment/);
   elements.sender_name.value='New sender';elements.pieces.value='2';
   await form.onsubmit({preventDefault(){}});
   assert.match(error.textContent,/Try again/);

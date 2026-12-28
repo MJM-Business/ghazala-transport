@@ -11,6 +11,7 @@ from migrations import apply_migrations
 import authorization as auth
 import request_policy as policy
 import transitions
+import shipment_verification as verification
 import shipment_transfers as transfers
 import accounts
 import customer_accounts as customers
@@ -4244,6 +4245,7 @@ MIGRATIONS = (
     (28, "repair_jazan_branch_manager_login", _jazan_branch_manager_login_v22),
     (29, "shipment_document_language", _shipment_document_language_v29),
     (30, "guarded_shipment_deletion_archive", _guarded_shipment_deletion_v30),
+    (31, "pos_shipment_verification", verification.migration31),
 )
 
 
@@ -5563,6 +5565,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({'error':'Cross-origin state changes are not allowed.'},403)
             return callback()
         except auth.AccessDenied as exc: return self.send_json({'error':str(exc) or 'You do not have permission for this action.'},403)
+        except verification.VerificationConflict as exc: return self.send_json({'error':str(exc),'code':'shipment_verification'},409)
         except DeliveryPolicyError as exc: return self.send_json({'error':str(exc),'code':'delivery_policy'},409)
         except transfers.PendingTransferError as exc: return self.send_json({'error':str(exc),'code':'transfer_pending'},409)
         except customers.CustomerConflict as exc: return self.send_json({'error':str(exc)},409)
@@ -5671,7 +5674,7 @@ class Handler(BaseHTTPRequestHandler):
                 # transaction. The guard exists only until deletion succeeds; rollback
                 # restores all records if any constraint rejects the operation.
                 snapshot={'shipment':before}
-                for table in ('shipment_events','waybills','parcel_stickers','shipment_document_events'):
+                for table in ('shipment_events','waybills','parcel_stickers','shipment_document_events','pos_shipment_records'):
                     snapshot[table]=[dict(row) for row in c.execute(
                         f'SELECT * FROM {table} WHERE shipment_id=? ORDER BY id',(shipment_id,)
                     )]
@@ -5857,6 +5860,9 @@ class Handler(BaseHTTPRequestHandler):
                 })
             if not user: return self.unauthorized()
             ctx=auth.context(c,user)
+            if len(parts)==4 and parts[:2]==['api','shipments'] and parts[3]=='verification':
+                row=verification.get(c,ctx,user,parts[2])
+                return self.send_json(verification.payload(row)) if row else self.send_json({'error':'POS shipment not found.'},404)
             if parts[:2]==['api','pos']:
                 if not str(user.get("username") or "").strip().lower().startswith("pos."):
                     return self.forbidden()
@@ -5870,9 +5876,16 @@ class Handler(BaseHTTPRequestHandler):
                         ).fetchone()
                         branch=dict(row) if row else None
                     return self.send_json({"user":profile,"branch":branch})
+                if parts==['api','pos','verification-summary']:
+                    count=c.execute("""SELECT COUNT(*) FROM pos_shipment_records pr
+                        JOIN user_branches ub ON ub.branch_id=pr.branch_id AND ub.user_id=pr.pos_user_id
+                        JOIN branches b ON b.id=pr.branch_id AND b.is_active=1
+                        WHERE pr.pos_user_id=? AND pr.verification_state='requested'""",(user['id'],)).fetchone()[0]
+                    return self.send_json({'pending':count})
                 if parts==['api','pos','records']:
                     rows=c.execute("""SELECT pr.id,pr.device_id,pr.created_at AS pos_created_at,
                                pr.print_count,pr.last_printed_at,pr.dispatched_at,pr.dispatched_by_user_id,
+                               pr.verification_state,pr.verification_version,pr.verification_request,pr.verification_reply,pr.verification_updated_at,
                                s.awb,s.sender_name,s.sender_id,s.sender_phone,
                                s.recipient,s.recipient_id,s.phone,s.origin,s.destination,s.recipient_branch,
                                s.package_description,s.declared_value,s.pieces,
@@ -5880,8 +5893,10 @@ class Handler(BaseHTTPRequestHandler):
                                s.shipping_fee,s.total_fee,s.created_at
                           FROM pos_shipment_records pr
                           JOIN shipments s ON s.id=pr.shipment_id
-                         WHERE pr.pos_user_id=?
-                         ORDER BY pr.id DESC""",(user["id"],)).fetchall()
+                         WHERE pr.pos_user_id=? AND pr.branch_id IN (
+                               SELECT ub.branch_id FROM user_branches ub JOIN branches b ON b.id=ub.branch_id
+                               WHERE ub.user_id=? AND b.is_active=1)
+                         ORDER BY pr.id DESC""",(user["id"],user["id"])).fetchall()
                     return self.send_json([dict(row) for row in rows])
             if parts[:2]==['api','customer']:
                 customers.require_customer(c,user)
@@ -6212,6 +6227,10 @@ class Handler(BaseHTTPRequestHandler):
                         and canonical_status in ('dispatched','out_for_delivery')
                         and handoff and not handoff['received_at']
                     )
+                    record=c.execute('SELECT branch_id,verification_state FROM pos_shipment_records WHERE shipment_id=?',(row['id'],)).fetchone()
+                    if record and ctx['role'] in ('system_admin','branch_manager'):
+                        item['pos_verification_state']=record['verification_state']
+                        item['can_verify_pos_shipment']=not verification.is_pos(user) and verification.can_manage(ctx,record)
                     item['booking_source']='customer' if c.execute(
                         'SELECT 1 FROM customer_shipments WHERE shipment_id=? LIMIT 1',(row['id'],)
                     ).fetchone() else 'staff'
@@ -6256,6 +6275,10 @@ class Handler(BaseHTTPRequestHandler):
                         not is_global and is_destination and canonical_status=='out_for_delivery'
                         and handoff and not handoff['received_at']
                     )
+                    record=c.execute('SELECT branch_id,verification_state FROM pos_shipment_records WHERE shipment_id=?',(row['id'],)).fetchone()
+                    if record and ctx['role'] in ('system_admin','branch_manager'):
+                        item['pos_verification_state']=record['verification_state']
+                        item['can_verify_pos_shipment']=not verification.is_pos(user) and verification.can_manage(ctx,record)
                     item['booking_source']='customer' if c.execute(
                         'SELECT 1 FROM customer_shipments WHERE shipment_id=? LIMIT 1',(row['id'],)
                     ).fetchone() else 'staff'
@@ -6659,83 +6682,22 @@ class Handler(BaseHTTPRequestHandler):
                 c.commit()
                 return self.send_json({"ok":True,"user":safe_user(updated,c)},cookie=session_cookie(token,secure=self.request_is_https()) if token else None)
 
+            # Retire the POS editing route. Old clients and hand-crafted requests
+            # cannot bypass the admin-only edit policy.
             if len(parts)==5 and parts[:3]==['api','pos','records'] and parts[4]=='edit':
-                if not str(user.get("username") or "").strip().lower().startswith("pos."):
-                    return self.forbidden()
-                awb=str(parts[3] or "").strip().upper()
-                row=c.execute("""SELECT pr.id AS pos_record_id,pr.branch_id,pr.dispatched_at,s.*
-                    FROM pos_shipment_records pr
-                    JOIN shipments s ON s.id=pr.shipment_id
-                    WHERE s.awb=? AND pr.pos_user_id=?""",(awb,user["id"])).fetchone()
-                if not row:
-                    return self.send_json({"error":"POS shipment record not found."},404)
-                if transitions.canonical(row["status"]) not in ("created","received","at_origin","dispatched"):
-                    return self.send_json({"error":"This shipment status cannot be edited from POS."},409)
+                return self.forbidden()
 
-                allowed={
-                    "sender_name","sender_phone","sender_id","recipient","phone","recipient_id",
-                    "package_description","shipment_price","pieces","payment_method","cod"
-                }
-                if not isinstance(data,dict) or not data or set(data)-allowed:
-                    return self.send_json({"error":"Unsupported POS shipment edit fields."},400)
-
-                required=("sender_name","sender_phone","recipient","phone")
-                merged={}
-                for key in allowed:
-                    if key in data:
-                        merged[key]=data[key]
-                    elif key=="shipment_price":
-                        merged[key]=row["total_fee"]
-                    else:
-                        merged[key]=row[key]
-                if any(not str(merged.get(key) or "").strip() for key in required):
-                    return self.send_json({"error":"Sender/recipient name and mobile are required."},400)
-
-                method=str(merged.get("payment_method") or row["payment_method"]).strip()
-                if method not in ("sender","cod"):
-                    return self.send_json({"error":"Invalid POS payment method."},400)
-                try:
-                    shipment_price=float(merged.get("shipment_price") or 0)
-                    pieces=int(merged.get("pieces") or 1)
-                    cod_amount=float(merged.get("cod") or 0)
-                    if not math.isfinite(shipment_price) or shipment_price<0: raise ValueError()
-                    if pieces<1 or pieces>1000: raise ValueError()
-                    if not math.isfinite(cod_amount) or cod_amount<0: raise ValueError()
-                    if method=="cod" and cod_amount<=0: raise ValueError()
-                except (TypeError,ValueError,OverflowError):
-                    return self.send_json({"error":"Check shipment value, pieces and collection amount."},400)
-                if method!="cod":
-                    cod_amount=0
-
-                before={key:row[key] for key in (
-                    "sender_name","sender_phone","sender_id","recipient","phone","recipient_id",
-                    "package_description","pieces","payment_method","cod","total_fee"
-                )}
-                c.execute("""UPDATE shipments
-                    SET sender_name=?,sender_phone=?,sender_id=?,recipient=?,phone=?,recipient_id=?,
-                        package_description=?,pieces=?,payment_method=?,cod=?,
-                        shipping_fee=?,vat_amount=0,cod_fee=0,insurance_fee=0,total_fee=?,
-                        updated_at=CURRENT_TIMESTAMP
-                    WHERE id=?""",(
-                    str(merged.get("sender_name") or "").strip(),
-                    str(merged.get("sender_phone") or "").strip(),
-                    str(merged.get("sender_id") or "").strip(),
-                    str(merged.get("recipient") or "").strip(),
-                    str(merged.get("phone") or "").strip(),
-                    str(merged.get("recipient_id") or "").strip(),
-                    str(merged.get("package_description") or "").strip()[:2000],
-                    pieces,method,cod_amount,round(shipment_price,2),round(shipment_price,2),row["id"]
-                ))
-                updated=c.execute(shipment_query()+" WHERE s.id=?",(row["id"],)).fetchone()
-                write_audit(
-                    c,auth.context(c,user),"shipment.pos_edited","shipment",row["id"],
-                    before=before,
-                    after={key:dict(updated).get(key) for key in before},
-                    metadata={"awb":awb,"pos_record_id":row["pos_record_id"]},
-                    request=self
-                )
+            if len(parts)==4 and parts[:2]==['api','shipments'] and parts[3]=='verification':
+                result=verification.change(c,auth.context(c,user),user,parts[2],data,self)
+                if result is None: return self.send_json({'error':'POS shipment not found.'},404)
                 c.commit()
-                return self.send_json(dict(updated))
+                return self.send_json(result)
+
+            if len(parts)==5 and parts[:3]==['api','pos','records'] and parts[4]=='verification':
+                result=verification.change(c,auth.context(c,user),user,parts[3],data,self,operator=True)
+                if result is None: return self.send_json({'error':'POS shipment not found.'},404)
+                c.commit()
+                return self.send_json(result)
 
             if len(parts)==5 and parts[:3]==['api','pos','records'] and parts[4]=='dispatch':
                 if not str(user.get("username") or "").strip().lower().startswith("pos."):
@@ -9199,6 +9161,7 @@ class Handler(BaseHTTPRequestHandler):
                 row=campaign_rows(c,parts[2])
                 return self.send_json(row)
             if len(parts)==4 and parts[:2]==['api','shipments'] and parts[3]=='details':
+                if verification.is_pos(user): return self.forbidden()
                 row=self.mutation_plan['existing']
                 state=transitions.canonical(row['status'])
                 if state not in ('created','received','at_origin','dispatched','in_transit','at_destination','out_for_delivery','delayed'):
@@ -9226,12 +9189,14 @@ class Handler(BaseHTTPRequestHandler):
                 if fields:
                     c.execute('UPDATE shipments SET '+','.join(key+'=?' for key in fields)+
                               ',updated_at=CURRENT_TIMESTAMP WHERE id=?',(*fields.values(),row['id']))
+                    verification.invalidate_for_edit(c,ctx,user,row['awb'],self)
                     if 'pieces' in fields:
                         ensure_shipment_documents(c,row['id'],user['id'])
                     record_shipment_document_event(c,row['id'],'documents.details_updated',user,
                         metadata={'awb':row['awb'],'fields':sorted(fields)},request=self)
                 return self.send_json(dict(c.execute(shipment_query()+' WHERE s.id=?',(row['id'],)).fetchone()))
             if len(parts)==3 and parts[:2]==["api","shipments"]:
+                if verification.is_pos(user) and any(key in data for key in ('eta','driver_id','payment_status')): return self.forbidden()
                 awb=parts[2]; row=c.execute("SELECT * FROM shipments WHERE awb=?",(awb,)).fetchone()
                 if not row: return self.send_json({"error":"Shipment not found"},404)
                 if transitions.canonical(row['status'])=='delivered' and any(key in data and data[key]!=row[key] for key in ('driver_id','eta')):

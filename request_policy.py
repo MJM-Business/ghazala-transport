@@ -111,6 +111,7 @@ def authorize_mutation(con,ctx,method,parts,data):
     elif entity=='shipments' and action in ('otp','pod'): permission='pod.create'
     elif entity=='shipments' and method=='PATCH' and action=='details':
         permission='shipments.edit'
+        if ctx['role'] not in ('system_admin','branch_manager'): raise auth.AccessDenied('Only admin and branch managers can edit shipment details.')
         if not isinstance(data,dict) or not data or set(data)-SHIPMENT_DETAIL_FIELDS:
             raise ValueError('Unsupported shipment detail fields.')
     elif entity=='shipments' and method=='PATCH':

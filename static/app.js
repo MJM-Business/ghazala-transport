@@ -822,7 +822,7 @@ function shipmentCard(s){
     ?({ar:'تم التحصيل',en:'Collected',ur:'وصول شدہ',hi:'वसूल',bn:'সংগৃহীত'}[currentLang]||'Collected')
     :({ar:'تحصيل',en:'Collect',ur:'وصول کریں',hi:'वसूल करें',bn:'সংগ্রহ করুন'}[currentLang]||'Collect');
   const paymentSummary=s.cod?`${codLabel} ${money(s.cod)}`:phrase(s.payment_status||'غير مدفوع');
-  return `<article class="card shipment"><div class="shipment-top"><span class="awb">${esc(s.awb)}</span>${badge(s.status)}<span class="push ship-name">${esc(shipmentSenderTitle(s))}</span></div>${contactLine?`<div class="ship-phone">${contactLine}</div>`:''}<div class="ship-route"><span>◉ ${esc(ghazalaCityDisplay(s.origin,currentLang))}</span><span class="route-arrow">←</span><span>${esc(ghazalaCityDisplay(s.destination,currentLang))} ◉</span><span class="push">${paymentSummary}</span></div>${metadata.length?`<div class="record-meta">${metadata.join('')}</div>`:''}<div class="ship-bottom"><span class="kpi-note">${esc(shipmentOperationalLabel(s.stage))}</span><button class="btn light small" data-track="${esc(s.awb)}">تفاصيل التتبع</button>${hasPermission('shipments.assign')?`<button class="btn light small" data-reassign="${esc(s.awb)}">السائق / ETA</button>`:''}${hasPermission('shipments.status')?`<button class="btn primary small" data-status="${esc(s.awb)}">تحديث الحالة</button>`:''}${shipmentChangeButton(s)}${shipmentDeleteButton(s)}</div></article>`
+  return `<article class="card shipment"><div class="shipment-top"><span class="awb">${esc(s.awb)}</span>${badge(s.status)}<span class="push ship-name">${esc(shipmentSenderTitle(s))}</span></div>${contactLine?`<div class="ship-phone">${contactLine}</div>`:''}<div class="ship-route"><span>◉ ${esc(ghazalaCityDisplay(s.origin,currentLang))}</span><span class="route-arrow">←</span><span>${esc(ghazalaCityDisplay(s.destination,currentLang))} ◉</span><span class="push">${paymentSummary}</span></div>${metadata.length?`<div class="record-meta">${metadata.join('')}</div>`:''}<div class="ship-bottom"><span class="kpi-note">${esc(shipmentOperationalLabel(s.stage))}</span><button class="btn light small" data-track="${esc(s.awb)}">تفاصيل التتبع</button>${hasPermission('shipments.assign')?`<button class="btn light small" data-reassign="${esc(s.awb)}">السائق / ETA</button>`:''}${hasPermission('shipments.status')?`<button class="btn primary small" data-status="${esc(s.awb)}">تحديث الحالة</button>`:''}${shipmentChangeButton(s)}${shipmentVerificationButton(s)}${shipmentDeleteButton(s)}</div></article>`
 }
 function filtered(){return shipments.filter(s=>(filter==='الكل'||s.status===filter)&&(!query||[s.awb,s.sender_name,s.sender_phone,s.recipient,s.phone,s.origin,s.destination].some(x=>String(x).includes(query))))}
 function home(){return `${head('KSA · مركز العمليات','مركز العمليات اللوجستية','إدارة الشحنات بين المدن والفروع',`<button class="btn primary" data-action="create">＋ إنشاء شحنة</button>`)}<div class="grid kpis">${kpi('الشحنات النشطة','1,420','زيادة 12% عن الشهر الماضي','▤')}${kpi('جاهزة للتسليم','215','مع 26 مندوباً','✓','positive')}${kpi('شحنات المسار','384','شبكة الفروع','⇄')}${kpi('تنبيهات لوجستية','04','تحتاج إلى متابعة فورية','⚠','negative')}</div><div class="grid dashboard-grid"><section><div class="dark-card"><div class="eyebrow" style="color:#e7c3a5">KSA · REGIONAL</div><h2>أهلاً بك في غزالا ترانسبورت</h2><p>مركز التشغيل الوطني للفروع والمسارات</p><div class="dark-kpis"><div><b>99.2%</b><span>الالتزام بالمواعيد</span></div><div><b>48</b><span>شحنة هذا اليوم</span></div><div><b>2</b><span>اتجاهاً على المسار</span></div></div></div><div class="section-title"><h2>الشحنات الأخيرة</h2><button class="link" data-page="shipments">عرض الكل ←</button></div><div class="shipment-list">${shipments.slice(0,4).map(shipmentCard).join('')}</div></section><aside><div class="card"><div class="section-title" style="margin-top:0"><h2>حالة العمليات</h2><span class="badge green">نشط</span></div><div class="summary-row"><span>قيد التوصيل</span><b>1,036</b></div><div class="summary-row"><span>في مراكز الفرز</span><b>246</b></div><div class="summary-row"><span>تأخير يحتاج متابعة</span><b class="negative">04</b></div><div class="summary-row"><span>تم التسليم اليوم</span><b class="positive">215</b></div><div style="margin:17px 0 6px;display:flex;justify-content:space-between;font-size:12px"><span>أداء التوصيل اليومي</span><b>94.6%</b></div><div class="progress"><span style="width:94.6%"></span></div></div><div class="card" style="margin-top:13px"><div class="section-title" style="margin-top:0"><h2>إجراءات سريعة</h2></div><div class="grid" style="grid-template-columns:1fr 1fr"><button class="btn light" data-action="create">＋ شحنة جديدة</button><button class="btn light" data-page="tracking">⌕ تتبع شحنة</button><button class="btn light" data-page="dispatch">⇄ إدارة الفروع</button><button class="btn light" data-page="analytics">▥ التقارير</button></div></div><div class="promo" style="margin-top:13px"><h3>شحنك يصل بثقة</h3><p>شبكة تشغيلية قابلة للتوسع في جميع الفروع.</p></div></aside></div>`}
@@ -921,13 +921,15 @@ function shipmentDetailsModal(awb){
     </div>
     <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:18px;flex-wrap:wrap">
       ${!paid&&hasPermission('shipments.payment')?`<button class="btn accent" type="button" data-mark-paid="${esc(s.awb)}">✓ ${ar?'تسجيل كمدفوع':'Mark as Paid'}</button>`:''}
-      ${shipmentChangeButton(s)}${shipmentDeleteButton(s)}
+      ${shipmentChangeButton(s)}${shipmentVerificationButton(s)}${shipmentDeleteButton(s)}
       <button class="btn light" type="button" data-close>${ar?'إغلاق':'Close'}</button>
     </div>
   </section></div>`;
   wireModal();
   const change=root.querySelector('[data-change-shipment]');
   if(change)change.onclick=()=>changeShipmentModal(change.dataset.changeShipment);
+  const verify=root.querySelector('[data-verify-shipment]');
+  if(verify)verify.onclick=()=>shipmentVerificationModal(verify.dataset.verifyShipment);
   const remove=root.querySelector('[data-delete-shipment]');
   if(remove)remove.onclick=()=>deleteShipmentModal(remove.dataset.deleteShipment);
   const mark=root.querySelector('[data-mark-paid]');
@@ -981,18 +983,72 @@ function deleteShipmentModal(awb){
   };
 }
 function canChangeShipment(s){
-  if(!user||!hasPermission('shipments.edit'))return false;
+  if(!user||String(user.username||'').toLowerCase().startsWith('pos.')||!hasPermission('shipments.edit'))return false;
   const role=accessRole();
-  if(!['system_admin','branch_manager','office_employee'].includes(role))return false;
+  if(!['system_admin','branch_manager'].includes(role))return false;
   const active=['تم إنشاء الشحنة','تم استلام الشحنة','في مكتب الإرسال','تم الترحيل للنقل','قيد النقل','جاهز للتسليم','قيد التوصيل','تأخير','created','received','at_origin','dispatched','in_transit','at_destination','out_for_delivery','delayed','Shipment Created','Shipment Received','At Origin Office','Dispatched for Transport','In Transit','Arrived at Destination Office','Out for Delivery','وصلت إلى مكتب الوجهة'];
   if(!active.includes(s.status))return false;
   if(role==='system_admin'&&user.global_scope===true)return true;
   return (user.branches||[]).some(b=>[s.origin_branch_id,s.destination_branch_id].some(id=>id!=null&&String(id)===String(b.id)));
 }
 function shipmentChangeLabels(){
-  return ({ar:['تعديل الشحنة','حفظ التغييرات','إلغاء','تم تحديث الشحنة','اسم المرسل','جوال المرسل','عنوان المرسل','اسم المستلم','جوال المستلم','عنوان المستلم','عدد القطع','وصف الشحنة','رقم الشحنة والرسوم والحالة لا تتغير.'],en:['Change Shipment','Save Changes','Cancel','Shipment updated','Sender name','Sender mobile','Sender address','Receiver name','Receiver mobile','Receiver address','Pieces','Parcel description','Tracking number, charges and status stay unchanged.'],ur:['شپمنٹ تبدیل کریں','تبدیلیاں محفوظ کریں','منسوخ کریں','شپمنٹ اپ ڈیٹ ہو گئی','بھیجنے والے کا نام','بھیجنے والے کا موبائل','بھیجنے والے کا پتہ','وصول کنندہ کا نام','وصول کنندہ کا موبائل','وصول کنندہ کا پتہ','تعداد','پارسل کی تفصیل','ٹریکنگ نمبر، فیس اور حیثیت تبدیل نہیں ہوں گی۔'],hi:['शिपमेंट बदलें','बदलाव सहेजें','रद्द करें','शिपमेंट अपडेट हुआ','प्रेषक का नाम','प्रेषक का मोबाइल','प्रेषक का पता','प्राप्तकर्ता का नाम','प्राप्तकर्ता का मोबाइल','प्राप्तकर्ता का पता','पार्सल की संख्या','पार्सल विवरण','ट्रैकिंग नंबर, शुल्क और स्थिति अपरिवर्तित रहेंगे।'],bn:['শিপমেন্ট পরিবর্তন','পরিবর্তন সংরক্ষণ','বাতিল','শিপমেন্ট আপডেট হয়েছে','প্রেরকের নাম','প্রেরকের মোবাইল','প্রেরকের ঠিকানা','প্রাপকের নাম','প্রাপকের মোবাইল','প্রাপকের ঠিকানা','সংখ্যা','পার্সেলের বিবরণ','ট্র্যাকিং নম্বর, ফি ও অবস্থা অপরিবর্তিত থাকবে।']})[currentLang]||['Change Shipment','Save Changes','Cancel','Shipment updated','Sender name','Sender mobile','Sender address','Receiver name','Receiver mobile','Receiver address','Pieces','Parcel description','Tracking number, charges and status stay unchanged.'];
+  return ({ar:['تعديل الشحنة','حفظ التغييرات','إلغاء','تم تحديث الشحنة','اسم المرسل','جوال المرسل','عنوان المرسل','اسم المستلم','جوال المستلم','عنوان المستلم','عدد القطع','وصف الشحنة','رقم الشحنة والرسوم والحالة لا تتغير.'],en:['Edit Shipment','Save Changes','Cancel','Shipment updated','Sender name','Sender mobile','Sender address','Receiver name','Receiver mobile','Receiver address','Pieces','Parcel description','Tracking number, charges and status stay unchanged.'],ur:['شپمنٹ تبدیل کریں','تبدیلیاں محفوظ کریں','منسوخ کریں','شپمنٹ اپ ڈیٹ ہو گئی','بھیجنے والے کا نام','بھیجنے والے کا موبائل','بھیجنے والے کا پتہ','وصول کنندہ کا نام','وصول کنندہ کا موبائل','وصول کنندہ کا پتہ','تعداد','پارسل کی تفصیل','ٹریکنگ نمبر، فیس اور حیثیت تبدیل نہیں ہوں گی۔'],hi:['शिपमेंट बदलें','बदलाव सहेजें','रद्द करें','शिपमेंट अपडेट हुआ','प्रेषक का नाम','प्रेषक का मोबाइल','प्रेषक का पता','प्राप्तकर्ता का नाम','प्राप्तकर्ता का मोबाइल','प्राप्तकर्ता का पता','पार्सल की संख्या','पार्सल विवरण','ट्रैकिंग नंबर, शुल्क और स्थिति अपरिवर्तित रहेंगे।'],bn:['শিপমেন্ট পরিবর্তন','পরিবর্তন সংরক্ষণ','বাতিল','শিপমেন্ট আপডেট হয়েছে','প্রেরকের নাম','প্রেরকের মোবাইল','প্রেরকের ঠিকানা','প্রাপকের নাম','প্রাপকের মোবাইল','প্রাপকের ঠিকানা','সংখ্যা','পার্সেলের বিবরণ','ট্র্যাকিং নম্বর, ফি ও অবস্থা অপরিবর্তিত থাকবে।']})[currentLang]||['Edit Shipment','Save Changes','Cancel','Shipment updated','Sender name','Sender mobile','Sender address','Receiver name','Receiver mobile','Receiver address','Pieces','Parcel description','Tracking number, charges and status stay unchanged.'];
 }
 function shipmentChangeButton(s){return canChangeShipment(s)?`<button class="btn light small" type="button" data-change-shipment="${esc(s.awb)}">${esc(shipmentChangeLabels()[0])}</button>`:'';}
+function verificationLabels(){
+  const values={
+    en:['Shipment Verification','Pending verification','Request sent','POS confirmed','Correction requested','Approved','Previously dispatched','POS operator','Admin message','POS reply','Send verification request','Approve shipment','Refresh','Close','Enter what the POS operator should verify.','Verification is closed after dispatch.','Admin approval is required before dispatch.','Verification updated'],
+    ar:['التحقق من الشحنة','بانتظار التحقق','تم إرسال الطلب','أكد موظف نقاط البيع','مطلوب تصحيح','تم الاعتماد','تم ترحيلها سابقاً','موظف نقاط البيع','رسالة المدير','رد موظف نقاط البيع','إرسال طلب التحقق','اعتماد الشحنة','تحديث','إغلاق','اكتب البيانات التي يجب أن يتحقق منها موظف نقاط البيع.','تم إغلاق التحقق بعد الترحيل.','يجب اعتماد الشحنة قبل الترحيل.','تم تحديث التحقق'],
+    ur:['شپمنٹ کی تصدیق','تصدیق زیر التوا','درخواست بھیج دی گئی','پی او ایس نے تصدیق کی','درستگی درکار','منظور شدہ','پہلے روانہ شدہ','پی او ایس آپریٹر','ایڈمن کا پیغام','پی او ایس کا جواب','تصدیق کی درخواست بھیجیں','شپمنٹ منظور کریں','تازہ کریں','بند کریں','آپریٹر کو بتائیں کہ کون سی تفصیلات کی تصدیق کرنی ہے۔','روانگی کے بعد تصدیق بند ہے۔','روانگی سے پہلے ایڈمن کی منظوری لازم ہے۔','تصدیق اپ ڈیٹ ہو گئی'],
+    hi:['शिपमेंट सत्यापन','सत्यापन लंबित','अनुरोध भेजा गया','POS ने पुष्टि की','सुधार आवश्यक','स्वीकृत','पहले भेजा गया','POS ऑपरेटर','प्रबंधक का संदेश','POS का जवाब','सत्यापन अनुरोध भेजें','शिपमेंट स्वीकृत करें','रीफ्रेश','बंद करें','ऑपरेटर को बताएं कि क्या सत्यापित करना है।','प्रेषण के बाद सत्यापन बंद है।','प्रेषण से पहले प्रबंधक की स्वीकृति आवश्यक है।','सत्यापन अपडेट हुआ'],
+    bn:['চালান যাচাই','যাচাই বাকি','অনুরোধ পাঠানো হয়েছে','POS নিশ্চিত করেছে','সংশোধন প্রয়োজন','অনুমোদিত','আগে পাঠানো হয়েছে','POS অপারেটর','পরিচালকের বার্তা','POS উত্তর','যাচাই অনুরোধ পাঠান','চালান অনুমোদন করুন','রিফ্রেশ','বন্ধ করুন','কোন তথ্য যাচাই করতে হবে তা লিখুন।','পাঠানোর পর যাচাই বন্ধ।','পাঠানোর আগে পরিচালকের অনুমোদন প্রয়োজন।','যাচাই আপডেট হয়েছে']
+  };return values[currentLang]||values.en;
+}
+function verificationStatusLabel(state){const labels=verificationLabels();return labels[({pending:1,requested:2,confirmed:3,issue:4,approved:5,legacy:6})[state]]||labels[1]}
+function shipmentVerificationButton(s){
+  if(!s.pos_verification_state||!user||String(user.username||'').toLowerCase().startsWith('pos.'))return '';
+  const summary=verificationStatusLabel(s.pos_verification_state);
+  return s.can_verify_pos_shipment?'<button class="btn '+(s.pos_verification_state==='approved'?'light':'accent')+' small" type="button" data-verify-shipment="'+esc(s.awb)+'">'+esc(verificationLabels()[0])+' · '+esc(summary)+'</button>':'<span class="kpi-note">'+esc(summary)+'</span>';
+}
+async function shipmentVerificationModal(awb){
+  const shipment=shipments.find(s=>s.awb===awb);
+  if(!shipment||!shipment.can_verify_pos_shipment)return;
+  const root=document.querySelector('#modalRoot'),actorId=user.id,l=verificationLabels();
+  const path='/api/shipments/'+encodeURIComponent(awb)+'/verification';
+  root.innerHTML='<div class="modal-backdrop" data-close><section class="modal" style="max-width:560px"><div class="modal-head"><h2>'+esc(l[0])+' · '+esc(awb)+'</h2><button type="button" class="icon-btn" data-close>×</button></div><div id="verificationContent" aria-live="polite">…</div><div class="mini-actions" style="margin-top:14px"><button type="button" class="btn light" id="refreshVerification">'+esc(l[12])+'</button><button type="button" class="btn light" data-close>'+esc(l[13])+'</button></div></section></div>';
+  wireModal();
+  const content=root.querySelector('#verificationContent'),refresh=root.querySelector('#refreshVerification');
+  let busy=false;
+  const active=()=>user&&user.id===actorId&&root.querySelector('#verificationContent')===content;
+  async function draw(){
+    if(busy||!active())return;
+    busy=true;refresh.disabled=true;
+    try{
+      const v=await api(path);
+      if(!active())return;
+      content.innerHTML='<p><strong>'+esc(verificationStatusLabel(v.verification_state))+'</strong></p><p>'+esc(l[7])+': <b>'+esc(v.pos_operator||v.pos_username)+'</b></p>'+
+        (v.verification_request?'<p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(l[8])+': '+esc(v.verification_request)+'</p>':'')+
+        (v.verification_reply||['confirmed','issue','approved'].includes(v.verification_state)?'<p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(l[9])+': '+esc(v.verification_reply||'—')+'</p>':'')+
+        (v.open?'<p class="kpi-note">'+esc(l[16])+'</p><form id="verificationForm"><label class="field"><span>'+esc(l[8])+'</span><textarea name="message" maxlength="1000" rows="3" placeholder="'+esc(l[14])+'" required></textarea></label><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn primary" type="submit">'+esc(l[10])+'</button>'+
+          (v.verification_state==='confirmed'?'<button class="btn accent" id="approveVerification" type="button">'+esc(l[11])+'</button>':'')+'</div></form>':'<p class="kpi-note">'+esc(l[15])+'</p>')+
+        '<p id="verificationError" role="alert" class="negative"></p>';
+      const form=content.querySelector('#verificationForm');
+      async function submit(action,message=''){
+        if(busy||!active())return;busy=true;refresh.disabled=true;
+        const controls=Array.from(content.querySelectorAll('button,textarea'));controls.forEach(el=>el.disabled=true);
+        let saved=false;
+        try{await api(path,{method:'POST',body:JSON.stringify({action,message,version:v.verification_version})});saved=true;}
+        catch(e){if(active())content.querySelector('#verificationError').textContent=e.message}
+        finally{busy=false;refresh.disabled=false;controls.forEach(el=>el.disabled=false)}
+        if(saved&&active()){await load();if(active()){toast(l[17]);await draw()}}
+      }
+      if(form)form.onsubmit=e=>{e.preventDefault();submit('request',form.elements.message.value.trim())};
+      const approve=content.querySelector('#approveVerification');if(approve)approve.onclick=()=>submit('approve');
+    }catch(e){if(active())content.textContent=e.message}
+    finally{busy=false;refresh.disabled=false}
+  }
+  refresh.onclick=draw;await draw();
+}
 function changeShipmentModal(awb){
   const s=shipments.find(item=>item.awb===awb);
   if(!s||!canChangeShipment(s))return;
@@ -1037,7 +1093,7 @@ function simpleShipmentCard(s){
     </div>
     <div class="simple-shipment-actions">
       <button class="btn light small" data-shipment-details="${esc(s.awb)}">${currentLang==='ar'?'عرض تفاصيل الشحنة':'View Shipment Details'}</button>
-      ${shipmentChangeButton(s)}${shipmentDeleteButton(s)}
+      ${shipmentChangeButton(s)}${shipmentVerificationButton(s)}${shipmentDeleteButton(s)}
       ${canReceiveAtCurrentBranch(s)?`<button class="btn accent small" data-receive-branch="${esc(s.awb)}">${currentLang==='ar'?'تم استلام الشحنة':'Shipment Received'}</button>`:''}
       ${canUpdateAtCurrentBranch(s)?`<button class="btn primary small" data-status="${esc(s.awb)}">${phrase('تحديث الحالة')}</button>`:''}
     </div>
@@ -3938,7 +3994,7 @@ async function customerLogout(){
 }
 
 
-function bindShipmentButtons(){document.querySelectorAll('[data-track]').forEach(b=>b.onclick=()=>{tracking=b.dataset.track;go('tracking')});document.querySelectorAll('[data-status]').forEach(b=>b.onclick=()=>statusModal(b.dataset.status));document.querySelectorAll('[data-shipment-details]').forEach(b=>b.onclick=()=>shipmentDetailsModal(b.dataset.shipmentDetails));document.querySelectorAll('[data-receive-branch]').forEach(b=>b.onclick=()=>receiveShipmentAtBranch(b.dataset.receiveBranch));document.querySelectorAll('[data-change-shipment]').forEach(b=>b.onclick=()=>changeShipmentModal(b.dataset.changeShipment));document.querySelectorAll('[data-delete-shipment]').forEach(b=>b.onclick=()=>deleteShipmentModal(b.dataset.deleteShipment));window.bindOps?.()}
+function bindShipmentButtons(){document.querySelectorAll('[data-track]').forEach(b=>b.onclick=()=>{tracking=b.dataset.track;go('tracking')});document.querySelectorAll('[data-status]').forEach(b=>b.onclick=()=>statusModal(b.dataset.status));document.querySelectorAll('[data-shipment-details]').forEach(b=>b.onclick=()=>shipmentDetailsModal(b.dataset.shipmentDetails));document.querySelectorAll('[data-receive-branch]').forEach(b=>b.onclick=()=>receiveShipmentAtBranch(b.dataset.receiveBranch));document.querySelectorAll('[data-change-shipment]').forEach(b=>b.onclick=()=>changeShipmentModal(b.dataset.changeShipment));document.querySelectorAll('[data-delete-shipment]').forEach(b=>b.onclick=()=>deleteShipmentModal(b.dataset.deleteShipment));document.querySelectorAll('[data-verify-shipment]').forEach(b=>b.onclick=()=>shipmentVerificationModal(b.dataset.verifyShipment));window.bindOps?.()}
 function go(id){if(!canPage(id))return toast(phrase('ليست لديك صلاحية لهذا الإجراء'));page=id;if(user&&accessRole()!=='customer')rememberStaffPage(id);sidebarOpen=false;document.querySelector('#sidebar').classList.remove('open');render();window.scrollTo(0,0)}
 function toast(text){const root=document.querySelector('#toastRoot');const shown=customerMode?customerTranslate(text):phrase(text);root.innerHTML=`<div class="toast">${esc(shown)}</div>`;setTimeout(()=>root.innerHTML='',2800)}
 function action(type){if(!canAction(type))return toast(phrase('ليست لديك صلاحية لهذا الإجراء'));const titles={route:'جدولة رحلة نقل',client:'إضافة عميل جديد',contract:'إنشاء عقد جديد',campaign:'إنشاء حملة ترويجية',quote:'عرض سعر',contact:'التواصل مع المندوب',export:'تصدير التقرير'};if(type==='create')return createModal();if(type==='driver')return driverModal();if(type==='staff')return userModal();if(type==='reset-demo')return resetDemo();if(type==='route'||type==='quote'||type==='campaign'||type==='client'||type==='contract'||type==='contact'||type==='export')return toast(type==='export'?phrase('تم تجهيز التقرير للتنزيل التجريبي'):`${phrase(titles[type])} — ${phrase('هذه الخاصية جاهزة للربط بالخدمة المناسبة')}`)}
