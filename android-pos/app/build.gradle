@@ -3,6 +3,10 @@ plugins {
 }
 
 def localAcceptance = providers.gradleProperty('ghazalaLocalTest').orElse('false').get() == 'true'
+def wirelessTest = providers.gradleProperty('ghazalaWirelessTest').orElse('false').get() == 'true'
+if (wirelessTest && !localAcceptance) {
+    throw new GradleException('Wireless POS test requires ghazalaLocalTest=true')
+}
 
 // A release requires the verified final HTTPS host. Debug/staging behavior stays unchanged.
 def productionHost = providers.gradleProperty('ghazalaProductionHost').orElse('').get().trim().toLowerCase(java.util.Locale.ROOT)
@@ -23,6 +27,8 @@ android {
         versionCode 30
         versionName '0.30.0-bold-title-arabic-names'
         buildConfigField 'boolean', 'LOCAL_ACCEPTANCE', 'false'
+        buildConfigField 'String', 'LOCAL_TEST_HOST', '"127.0.0.1"'
+        buildConfigField 'int', 'LOCAL_TEST_PORT', '8005'
         buildConfigField 'String', 'ONLINE_HOST', ('"' + defaultHost + '"')
         manifestPlaceholders = [ghazalaAppLabel: 'Ghazala POS', ghazalaCleartext: 'false']
     }
@@ -31,10 +37,12 @@ android {
         debug {
             debuggable true
             if (localAcceptance) {
-                applicationIdSuffix '.localtest'
-                versionNameSuffix '-local-v1.0.0'
+                applicationIdSuffix (wirelessTest ? '.wirelesstest' : '.localtest')
+                versionNameSuffix (wirelessTest ? '-wifi-v1.0.0' : '-local-v1.0.0')
                 buildConfigField 'boolean', 'LOCAL_ACCEPTANCE', 'true'
-                manifestPlaceholders = [ghazalaAppLabel: 'Ghazala POS TEST', ghazalaCleartext: 'true']
+                buildConfigField 'String', 'LOCAL_TEST_HOST', (wirelessTest ? '"192.168.3.31"' : '"127.0.0.1"')
+                buildConfigField 'int', 'LOCAL_TEST_PORT', (wirelessTest ? '8000' : '8005')
+                manifestPlaceholders = [ghazalaAppLabel: (wirelessTest ? 'Ghazala POS WiFi TEST' : 'Ghazala POS TEST'), ghazalaCleartext: 'true']
             }
         }
         release {

@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
     private static final String PREFS = "ghazala_pos_prefs";
     private static final String PREF_SERVER_URL = "server_url";
     private static final String ONLINE_POS_URL = BuildConfig.LOCAL_ACCEPTANCE
-            ? "http://127.0.0.1:8005/pos/"
+            ? "http://" + BuildConfig.LOCAL_TEST_HOST + ":" + BuildConfig.LOCAL_TEST_PORT + "/pos/"
             : "https://" + BuildConfig.ONLINE_HOST + "/pos/";
     private WebView webView;
     private ProgressBar progress;
@@ -617,7 +617,8 @@ public class MainActivity extends Activity {
         if (uri == null || uri.getUserInfo() != null) return false;
         if (BuildConfig.LOCAL_ACCEPTANCE) {
             return "http".equalsIgnoreCase(uri.getScheme())
-                    && "127.0.0.1".equals(uri.getHost()) && uri.getPort() == 8005;
+                    && BuildConfig.LOCAL_TEST_HOST.equals(uri.getHost())
+                    && uri.getPort() == BuildConfig.LOCAL_TEST_PORT;
         }
         return "https".equalsIgnoreCase(uri.getScheme())
                 && BuildConfig.ONLINE_HOST.equalsIgnoreCase(uri.getHost())
