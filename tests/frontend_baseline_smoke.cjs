@@ -277,7 +277,7 @@ async function customerAppLaunchTests(){
     const end=app.indexOf('\n}\n',app.indexOf('async function load(){'))+3;
     vm.runInContext(app.slice(start,end),context);
     vm.runInContext(section(app,'function customerGo(next){','function wireCustomerCommon(){'),context);
-    vm.runInContext(section(app,'async function customerLogout(){','function bindShipmentButtons(){'),context);
+    vm.runInContext(section(app,'async function customerLogout(){','function bindShipmentButtons('),context);
     await context.load();
     assert.equal(vm.runInContext('customerMode',context),dedicated);
     assert.equal(vm.runInContext('customerPage',context),dedicated?'login':'entry');
