@@ -83,12 +83,13 @@ const TXT={
   sentPrinter:'تم الإرسال إلى طابعة الجهاز',qrError:'تعذر إنشاء',language:'اللغة',settings:'الإعدادات',records:'السجلات',profile:'الملف والحساب',name:'الاسم',account:'الحساب',branch:'الفرع المرتبط',save:'حفظ التغييرات',currentPassword:'كلمة المرور الحالية',newPassword:'كلمة المرور الجديدة',passwordHint:'اترك حقول كلمة المرور فارغة إذا لم ترغب في تغييرها.',recordsTitle:'سجلات الشحنات',noRecords:'لا توجد شحنات POS حتى الآن.',search:'بحث برقم الشحنة / المرسل',backCreate:'إنشاء شحنة',saved:'تم حفظ الإعدادات',dispatch:'ترحيل الشحنة',dispatching:'جارٍ الترحيل...',dispatched:'تم الترحيل',dispatchConfirm:'هل تريد ترحيل هذه الشحنة إلى فرع الوجهة؟',dispatchDone:'تم ترحيل الشحنة بنجاح',dispatchAll:'ترحيل جميع الشحنات',dispatchAllConfirm:'هل تريد ترحيل جميع شحنات اليوم المعلقة؟',dispatchAllDone:'تم ترحيل جميع الشحنات المؤهلة',dispatchAllNone:'لا توجد شحنات معلقة لليوم',delivered:'تم التسليم',incoming:'الشحنات الواردة',receive:'تم استلام الشحنة',receiving:'جارٍ الاستلام...',receiveConfirm:'هل تريد تأكيد استلام هذه الشحنة في فرع الوجهة؟',receiveDone:'تم استلام الشحنة بنجاح',noIncoming:'لا توجد شحنات واردة جاهزة للاستلام.'
  }
 };
-Object.assign(TXT.en,{verification:'Shipment Verification',pending:'Waiting for admin verification',requested:'Admin verification request',confirmed:'POS confirmed — waiting for approval',issue:'Correction requested',approved:'Admin approved',legacy:'Previously dispatched',verifyReply:'Reply to Admin',confirmDetails:'Confirm shipment details',reportIssue:'Report correction needed',replyNote:'Your reply (optional for confirmation)',replyRequired:'Describe the correction needed.',adminMessage:'Admin message',yourReply:'Your reply',sendReply:'Send reply',returnRecords:'Back to records',waitingApproval:'Waiting for approval',dispatchAllConfirm:'Dispatch all approved pending shipments for today?',dispatchAllNone:'No approved pending shipments for today'});
-Object.assign(TXT.ar,{verification:'التحقق من الشحنة',pending:'بانتظار تحقق المدير',requested:'طلب تحقق من المدير',confirmed:'تم التأكيد — بانتظار الاعتماد',issue:'مطلوب تصحيح',approved:'اعتمدها المدير',legacy:'تم ترحيلها سابقاً',verifyReply:'الرد على المدير',confirmDetails:'تأكيد بيانات الشحنة',reportIssue:'الإبلاغ عن تصحيح مطلوب',replyNote:'ردك (اختياري عند التأكيد)',replyRequired:'صف التصحيح المطلوب.',adminMessage:'رسالة المدير',yourReply:'ردك',sendReply:'إرسال الرد',returnRecords:'العودة للسجلات',waitingApproval:'بانتظار الاعتماد',dispatchAllConfirm:'ترحيل جميع شحنات اليوم المعتمدة المعلقة؟',dispatchAllNone:'لا توجد شحنات معتمدة معلقة اليوم'});
+Object.assign(TXT.en,{verification:'Shipment Verification',pending:'Waiting for admin verification',requested:'Admin verification request',confirmed:'POS confirmed — waiting for approval',issue:'Correction requested',approved:'Admin approved',legacy:'Previously dispatched',verifyReply:'Reply to Admin',confirmDetails:'Confirm shipment details',reportIssue:'Report correction needed',replyNote:'Your reply (optional for confirmation)',replyRequired:'Describe the correction needed.',adminMessage:'Admin message',yourReply:'Your reply',sendReply:'Send reply',returnRecords:'Back to records',waitingApproval:'Waiting for approval',dispatchAllConfirm:'Send today’s pending shipments to your branch admin for verification, and dispatch approved shipments?',dispatchAllNone:'No pending shipments for today',reviewSending:'Sending verification requests...',reviewSent:'Sent to branch admin',reviewWaiting:'Already awaiting verification',reviewRequested:'Verification requested from branch admin',reviewSkipped:'Already updated',dispatchFailed:'Dispatch failed',dispatchAllDone:'Dispatched'});
+Object.assign(TXT.ar,{verification:'التحقق من الشحنة',pending:'بانتظار تحقق المدير',requested:'طلب تحقق من المدير',confirmed:'تم التأكيد — بانتظار الاعتماد',issue:'مطلوب تصحيح',approved:'اعتمدها المدير',legacy:'تم ترحيلها سابقاً',verifyReply:'الرد على المدير',confirmDetails:'تأكيد بيانات الشحنة',reportIssue:'الإبلاغ عن تصحيح مطلوب',replyNote:'ردك (اختياري عند التأكيد)',replyRequired:'صف التصحيح المطلوب.',adminMessage:'رسالة المدير',yourReply:'ردك',sendReply:'إرسال الرد',returnRecords:'العودة للسجلات',waitingApproval:'بانتظار الاعتماد',dispatchAllConfirm:'إرسال شحنات اليوم المعلقة إلى مدير فرعك للتحقق وترحيل الشحنات المعتمدة؟',dispatchAllNone:'لا توجد شحنات معلقة اليوم',reviewSending:'جارٍ إرسال طلبات التحقق...',reviewSent:'تم الإرسال إلى مدير الفرع',reviewWaiting:'بانتظار التحقق مسبقاً',reviewRequested:'تم طلب التحقق من مدير الفرع',reviewSkipped:'تم تحديثها مسبقاً',dispatchFailed:'تعذر الترحيل',dispatchAllDone:'تم الترحيل'});
 function posVerified(s){return ['approved','legacy'].includes(s.verification_state)}
 function posVerificationMarkup(s){
  if(!s.verification_state)return '';
  return '<div class="pos-verification"><b>'+esc(t('verification'))+' · '+esc(t(s.verification_state))+'</b>'+
+ (s.verification_dispatch_requested_at&&!posVerified(s)?'<p>'+esc(t('reviewRequested'))+'</p>':'')+
  (s.verification_request?'<p>'+esc(t('adminMessage'))+': '+esc(s.verification_request)+'</p>':'')+
  (s.verification_reply?'<p>'+esc(t('yourReply'))+': '+esc(s.verification_reply)+'</p>':'')+
  (s.verification_state==='requested'?'<button class="btn orange" type="button" data-verify-reply="'+esc(s.awb)+'">'+esc(t('verifyReply'))+'</button>':'')+'</div>';
@@ -361,20 +362,37 @@ async function recordsPanel(){
    const dispatchAllBtn=$('#dispatchAllBtn');
    if(dispatchAllBtn)dispatchAllBtn.onclick=async()=>{
      const today=todayKey();
-     const pending=rows.filter(s=>recordDateKey(s)===today&&!isDispatchedStatus(s)&&posVerified(s));
+     const pending=rows.filter(s=>recordDateKey(s)===today&&!isDispatchedStatus(s));
      if(!pending.length){toast(t('dispatchAllNone'));return}
      if(!confirm(t('dispatchAllConfirm')))return;
-     dispatchAllBtn.disabled=true;dispatchAllBtn.textContent=t('dispatching');
-     let done=0,failed=0;
-     for(const s of pending){
-       try{
-         await api('/api/pos/records/'+encodeURIComponent(s.awb)+'/dispatch',{method:'POST',body:'{}'});
-         done++;
-       }catch(_){failed++}
+     const awaiting=pending.filter(s=>!posVerified(s));
+     const approved=pending.filter(s=>posVerified(s));
+     dispatchAllBtn.disabled=true;dispatchAllBtn.textContent=t('reviewSending');
+     try{
+       const review=awaiting.length?await api('/api/pos/dispatch-verification',{method:'POST',body:JSON.stringify({awbs:awaiting.map(s=>s.awb)})}):null;
+       dispatchAllBtn.textContent=t('dispatching');
+       let done=0,failed=0;
+       for(const s of approved){
+         try{
+           await api('/api/pos/records/'+encodeURIComponent(s.awb)+'/dispatch',{method:'POST',body:'{}'});
+           done++;
+         }catch(_){failed++}
+       }
+       const summary=[];
+       if(review){
+         if(review.requested)summary.push(t('reviewSent')+': '+review.requested);
+         if(review.already_requested)summary.push(t('reviewWaiting')+': '+review.already_requested);
+         if(review.skipped)summary.push(t('reviewSkipped')+': '+review.skipped);
+       }
+       if(approved.length)summary.push(t('dispatchAllDone')+': '+done);
+       if(failed)summary.push(t('dispatchFailed')+': '+failed);
+       toast(summary.join(' · ')||t('dispatchAllNone'));
+       await refresh();
+       if(posView==='records')await recordsPanel();
+     }catch(err){toast(err.message)}
+     finally{
+       if(dispatchAllBtn.isConnected){dispatchAllBtn.disabled=false;dispatchAllBtn.textContent=t('dispatchAll')}
      }
-     toast(t('dispatchAllDone')+': '+done+(failed?' · Failed: '+failed:''));
-     await refresh();
-     await recordsPanel();
    };
 
    const syncLatest=async()=>{

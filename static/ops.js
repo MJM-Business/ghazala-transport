@@ -1361,6 +1361,8 @@
   const NOTIFICATION_UI_TEXT={
     newCustomerBooking:{ar:'حجز عميل جديد',en:'New Customer Booking'},
     shipmentUpdate:{ar:'تحديث شحنة',en:'Shipment Update'},
+    posDispatchVerification:{ar:'طلب التحقق من الشحنة',en:'POS Shipment Verification Requested',ur:'پی او ایس سے شپمنٹ کی تصدیق کی درخواست',hi:'POS शिपमेंट सत्यापन अनुरोध',bn:'POS চালান যাচাইয়ের অনুরোধ'},
+    posDispatchVerificationMessage:{ar:'طلب موظف نقاط البيع التحقق من الشحنة قبل الترحيل. افتح الشحنة لمراجعتها والرد على الموظف.',en:'POS requested verification before dispatch. Open the shipment to review and respond to the operator.',ur:'پی او ایس نے روانگی سے پہلے تصدیق کی درخواست کی ہے۔ شپمنٹ کھول کر آپریٹر کو جواب دیں۔',hi:'POS ने भेजने से पहले सत्यापन का अनुरोध किया। शिपमेंट खोलकर जांचें और ऑपरेटर को जवाब दें।',bn:'POS পাঠানোর আগে যাচাই চেয়েছে। চালান খুলে যাচাই করুন এবং অপারেটরকে উত্তর দিন।'},
     routeUpdate:{ar:'تحديث رحلة',en:'Route Update'},
     operationalAlert:{ar:'تنبيه تشغيلي',en:'Operational Alert'},
     customerPortalCreated:{ar:'تم إنشاء شحنة جديدة من بوابة العميل',en:'A new shipment was created from the Customer Portal'},
@@ -1388,6 +1390,7 @@
     return (Array.isArray(shipments)?shipments:[]).find(item=>String(item?.awb||'').trim().toUpperCase()===awb)||null;
   }
   function notificationTitle(n){
+    if(n?.type==='pos_dispatch_verification')return nt('posDispatchVerification');
     if(notificationIsCustomerBooking(n))return nt('newCustomerBooking');
     if(notificationRoute(n)&&!n?.title)return nt('routeUpdate');
     if(notificationAwb(n)&&!n?.title)return nt('shipmentUpdate');
@@ -1395,6 +1398,7 @@
     return nt('operationalAlert');
   }
   function notificationMessage(n){
+    if(n?.type==='pos_dispatch_verification')return nt('posDispatchVerificationMessage');
     if(notificationIsCustomerBooking(n))return nt('customerPortalCreated');
     if(n?.message)return String(opsTr(n.message)||n.message);
     if(notificationRoute(n))return nt('routeNeedsAttention');
@@ -1494,6 +1498,7 @@
     }
   }
   function openNotificationTarget(awb,route,id){
+    const item=state.notifications.find(n=>String(n.id)===String(id));
     markNotificationRead(id);
     closeModal();
     if(awb){
@@ -1501,7 +1506,12 @@
       filter='الكل';
       page='shipments';
       render();
-      requestAnimationFrame(()=>$('#shipSearch')?.focus());
+      requestAnimationFrame(()=>{
+        const shipment=notificationShipment(item);
+        if(item?.type==='pos_dispatch_verification'&&shipment?.can_verify_pos_shipment&&typeof shipmentVerificationModal==='function'){
+          shipmentVerificationModal(awb);
+        }else $('#shipSearch')?.focus();
+      });
       return;
     }
     if(route){

@@ -869,7 +869,7 @@ def notification_summary(con,ctx,user):
         unread=con.execute("SELECT count(*) FROM customer_notifications WHERE customer_user_id=? AND status='unread'",(user["id"],)).fetchone()[0]
         total=con.execute("SELECT count(*) FROM customer_notifications WHERE customer_user_id=?",(user["id"],)).fetchone()[0]
     else:
-        ship_pred,ship_args=auth.sql_scope(ctx,'shipments','s')
+        ship_pred,ship_args=verification.operational_notification_scope(ctx,user)
         unread_ops=con.execute("""SELECT count(*) FROM operational_notifications o JOIN shipments s ON s.id=o.shipment_id
              LEFT JOIN operational_notification_reads rr ON rr.notification_id=o.id AND rr.user_id=?
              WHERE rr.notification_id IS NULL AND ("""+ship_pred+")",[user["id"],*ship_args]).fetchone()[0]
@@ -4246,6 +4246,7 @@ MIGRATIONS = (
     (29, "shipment_document_language", _shipment_document_language_v29),
     (30, "guarded_shipment_deletion_archive", _guarded_shipment_deletion_v30),
     (31, "pos_shipment_verification", verification.migration31),
+    (32, "pos_dispatch_verification_notifications", verification.migration32),
 )
 
 
@@ -5885,7 +5886,7 @@ class Handler(BaseHTTPRequestHandler):
                 if parts==['api','pos','records']:
                     rows=c.execute("""SELECT pr.id,pr.device_id,pr.created_at AS pos_created_at,
                                pr.print_count,pr.last_printed_at,pr.dispatched_at,pr.dispatched_by_user_id,
-                               pr.verification_state,pr.verification_version,pr.verification_request,pr.verification_reply,pr.verification_updated_at,
+                               pr.verification_state,pr.verification_version,pr.verification_request,pr.verification_reply,pr.verification_updated_at,pr.verification_dispatch_requested_at,
                                s.awb,s.sender_name,s.sender_id,s.sender_phone,
                                s.recipient,s.recipient_id,s.phone,s.origin,s.destination,s.recipient_branch,
                                s.package_description,s.declared_value,s.pieces,
@@ -6378,7 +6379,7 @@ class Handler(BaseHTTPRequestHandler):
                 query=parse_qs(url.query)
                 # Full inbox payload while the legacy /api/notifications list remains backward compatible.
                 route_pred,route_args=auth.sql_scope(ctx,'notifications','n')
-                ship_pred,ship_args=auth.sql_scope(ctx,'shipments','s')
+                ship_pred,ship_args=verification.operational_notification_scope(ctx,user)
                 route_rows=c.execute(
                     '''SELECT MIN(n.id) AS id,n.route_id,MAX(n.message) AS message,
                               MIN(n.due_at) AS due_at,MAX(n.sent_at) AS sent_at,
@@ -6411,7 +6412,7 @@ class Handler(BaseHTTPRequestHandler):
                        FROM operational_notifications o JOIN shipments s ON s.id=o.shipment_id
                        LEFT JOIN branches b ON b.id=o.branch_id
                        LEFT JOIN operational_notification_reads rr ON rr.notification_id=o.id AND rr.user_id=?
-                       WHERE '''+ship_pred+''' ORDER BY o.id DESC LIMIT 50''',[user['id'],*ship_args]
+                       WHERE '''+ship_pred+''' ORDER BY o.created_at DESC,o.id DESC LIMIT 50''',[user['id'],*ship_args]
                 ).fetchall()
                 op_items=[]
                 for row in op_rows:
@@ -6459,7 +6460,7 @@ class Handler(BaseHTTPRequestHandler):
                     item['is_read']=bool(item.get('is_read'))
                     route_notifications.append(item)
 
-                ship_pred,ship_args=auth.sql_scope(ctx,'shipments','s')
+                ship_pred,ship_args=verification.operational_notification_scope(ctx,user)
                 operational_rows=c.execute(
                     '''SELECT o.id,o.notification_type AS type,o.shipment_id,o.branch_id,o.title,o.message,
                               o.created_at,s.awb,b.name AS branch_name,
@@ -6471,7 +6472,7 @@ class Handler(BaseHTTPRequestHandler):
                        LEFT JOIN operational_notification_reads rr
                          ON rr.notification_id=o.id AND rr.user_id=?
                        WHERE '''+ship_pred+'''
-                       ORDER BY o.id DESC LIMIT 30''',
+                       ORDER BY o.created_at DESC,o.id DESC LIMIT 30''',
                     [user['id'],*ship_args]
                 ).fetchall()
                 operational_notifications=[]
@@ -6696,6 +6697,11 @@ class Handler(BaseHTTPRequestHandler):
             if len(parts)==5 and parts[:3]==['api','pos','records'] and parts[4]=='verification':
                 result=verification.change(c,auth.context(c,user),user,parts[3],data,self,operator=True)
                 if result is None: return self.send_json({'error':'POS shipment not found.'},404)
+                c.commit()
+                return self.send_json(result)
+
+            if parts==['api','pos','dispatch-verification']:
+                result=verification.request_dispatch_review(c,auth.context(c,user),user,data,self)
                 c.commit()
                 return self.send_json(result)
 
@@ -7613,7 +7619,7 @@ class Handler(BaseHTTPRequestHandler):
                 except ValueError:
                     return self.send_json({'error':'Notification not found.'},404)
 
-                ship_pred,ship_args=auth.sql_scope(ctx,'shipments','s')
+                ship_pred,ship_args=verification.operational_notification_scope(ctx,user)
                 visible=c.execute(
                     '''SELECT o.id
                        FROM operational_notifications o
@@ -7635,7 +7641,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({'ok':True})
 
             if parts in (['api','notifications','read-all'],['api','notification-center','read-all']):
-                ship_pred,ship_args=auth.sql_scope(ctx,'shipments','s')
+                ship_pred,ship_args=verification.operational_notification_scope(ctx,user)
                 op_ids=[r['id'] for r in c.execute(
                     'SELECT o.id FROM operational_notifications o JOIN shipments s ON s.id=o.shipment_id WHERE '+ship_pred,
                     ship_args
